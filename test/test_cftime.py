@@ -1476,6 +1476,7 @@ class issue17TestCase(unittest.TestCase):
     """Regression tests for issue #17/#669."""
     # issue 17 / 699: timezone formats not supported correctly
     # valid timezone formats are: +-hh, +-hh:mm, +-hhmm
+    # CF section 4.4 also allows one digit hours: +-h, +-h:mm, +-hmm
 
     def setUp(self):
         pass
@@ -1500,12 +1501,20 @@ class issue17TestCase(unittest.TestCase):
         for datestr in ("2017-05-01 00:00+01:0", "2017-05-01 00:00+01:", "2017-05-01 00:00+01:5"):
             d = _parse_date(datestr)
             assert_equal(d, expected_parsed_date)
-        # these should not even be parseable as datestrings but are parseable anyway with ignored timezone
-        # this is because the module also supports some legacy, non-standard time strings
-        expected_parsed_date = (2017, 5, 1, 0, 0, 0, 0, 0.0)
-        for datestr in ("2017-05-01 00:00+1",):
-            d = _parse_date(datestr)
-            assert_equal(d, expected_parsed_date)
+
+    def test_parse_date_tz_cf_forms(self):
+        "Test the time zone forms allowed by CF section 4.4 and UDUNITS"
+        # the example from the CF conventions, six hours west of UTC
+        assert_equal(_parse_date("1992-10-8 15:15:42.5 -6:00"),
+                     (1992, 10, 8, 15, 15, 42, 500000, -360.0))
+        # without a colon, one or two digits are hours
+        for datestr in ("2017-05-01 00:00+1", "2017-05-01 00:00 +1", "2017-05-01 00:00+01"):
+            assert_equal(_parse_date(datestr), (2017, 5, 1, 0, 0, 0, 0, 60.0))
+        # three or four digits are hours and minutes
+        for datestr in ("2017-05-01 00:00 +530", "2017-05-01 00:00 +0530", "2017-05-01 00:00 +5:30"):
+            assert_equal(_parse_date(datestr), (2017, 5, 1, 0, 0, 0, 0, 330.0))
+        d = num2date(0, units="seconds since 1992-10-8 15:15:42.5 -6:00", calendar="standard")
+        assert_equal(d, real_datetime(1992, 10, 8, 21, 15, 42, 500000))
 
     def test_parse_date_requires_month_and_day(self):
         for datestr in ("2017", "2017-05", "0347-01"):
