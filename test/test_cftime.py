@@ -1843,6 +1843,30 @@ def test_string_format2():
     assert dt.strftime('%Y-%m-%d %H:%M:%S.%f') == '-0713-01-01 12:00:00.000010'
     assert dt.strftime('%d.%m.%Y %H:%M:%S.%f') == '01.01.-0713 12:00:00.000010'
 
+@pytest.mark.parametrize("year,long_year,short_year", [
+    (2020, "2020", "20"), (7, "0007", "07"), (0, "0000", "00"),
+    (-713, "-0713", "-13"), (12345, "12345", "45"),
+])
+def test_strftime_mixed_years(year, long_year, short_year):
+    dt = cftime.datetime(year, 3, 5, microsecond=3, calendar="proleptic_gregorian")
+    assert dt.strftime("%Y%y %y%Y %%Y %%y 1980.%f") == (
+        f"{long_year}{short_year} {short_year}{long_year} %Y %y 1980.000003"
+    )
+
+
+@pytest.mark.parametrize("fmt", ["%x", "%c", "%C", "%D", "%F", "%G", "%g"])
+@pytest.mark.parametrize("date", [(2020, 3, 5), (2019, 12, 30), (2016, 1, 1),
+                                  (1500, 3, 5)])
+def test_strftime_year_directives(date, fmt):
+    ref = datetime(*date)
+    try:
+        expected = ref.strftime(fmt)
+    except ValueError:
+        pytest.skip(f"{fmt} unavailable for this date on this platform")
+    dt = cftime.datetime(*date, calendar="proleptic_gregorian")
+    assert dt.strftime(fmt) == expected
+
+
 def test_strptime():
     d = cftime.datetime.strptime('24/Aug/2004:17:57:26 +0200', '%d/%b/%Y:%H:%M:%S %z',calendar='julian',has_year_zero=True)
     assert repr(d) == "cftime.datetime(2004, 8, 24, 15, 57, 26, 0, calendar='julian', has_year_zero=True)"
