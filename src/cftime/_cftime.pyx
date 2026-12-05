@@ -46,12 +46,12 @@ cdef int[13] _cumdayspermonth_leap = [0, 31, 60, 91, 121, 152, 182, 213, 244, 27
 #       For example, the TZ spec "+01:0" will still work even though the minutes value is only one character long.
 ISO8601_REGEX = re.compile(r"(?P<year>[+-]?[0-9]+)(-(?P<month>[0-9]{1,2})(-(?P<day>[0-9]{1,2})"
                            r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?)?"
-                           r"((?P<separator2>.?)(?P<timezone>Z|(([-+])([0-9]{2})((:([0-9]{2}))|([0-9]{2}))?)))?)?)?)?"
+                           r"((?P<separator2>.?)(?P<timezone>Z|([-+]([0-9]{1,2}:[0-9]{2}|[0-9]{1,4}))))?)?)?)?"
                            )
-# Note: The re module apparently does not support branch reset groups that allow redefinition of the same group name in alternative branches as PCRE does.
-#       Using two different group names is also somewhat ugly, but other solutions might hugely inflate the expression. feel free to contribute a better solution.
+# CF (section 4.4) and UDUNITS allow the offset as "-6:00", or without a colon
+# using one or two digits (hours) or three or four digits (hours and minutes).
 TIMEZONE_REGEX = re.compile(
-    "(?P<prefix>[+-])(?P<hours>[0-9]{2})(?:(?::(?P<minutes1>[0-9]{2}))|(?P<minutes2>[0-9]{2}))?")
+    "(?P<prefix>[+-])(?:(?P<hours>[0-9]{1,2}):(?P<minutes>[0-9]{2})|(?P<packed>[0-9]{1,4}))")
 
 class real_datetime(datetime_python):
     """add dayofwk, dayofyr, daysinmonth attributes to python datetime instance"""
@@ -762,11 +762,15 @@ cdef _parse_timezone(tzstring):
     if tzstring is None:
         return 0
     m = TIMEZONE_REGEX.match(tzstring)
-    prefix, hours, minutes1, minutes2 = m.groups()
+    prefix, hours, minutes, packed = m.groups()
+    if packed is not None:
+        # one or two digits are hours, three or four digits are hours and minutes
+        if len(packed) <= 2:
+            hours, minutes = packed, 0
+        else:
+            hours, minutes = packed[:-2], packed[-2:]
     hours = int(hours)
-    # Note: Minutes don't have to be specified in tzstring, so if the group is not found it means minutes is 0.
-    #       Also, due to the timezone regex definition, there are two mutually exclusive groups that might hold the minutes value, so check both.
-    minutes = int(minutes1) if minutes1 is not None else int(minutes2) if minutes2 is not None else 0
+    minutes = int(minutes)
     if prefix == "-":
         hours = -hours
         minutes = -minutes
