@@ -12,6 +12,8 @@ since version 1.6.6.1 release
   November and December 1582, instead of rejecting days 1-15 of those months.
 * raise an informative ValueError instead of a TypeError when the reference date in the
   units string is missing the month or day (issue #342).
+* keep the dtype and exact values of date2num results when the input dates are masked,
+  instead of passing them through a float array (PR #444).
 
 version 1.6.6.1 (release tag v1.6.6.1)
 ======================================
