@@ -46,12 +46,12 @@ cdef int[13] _cumdayspermonth_leap = [0, 31, 60, 91, 121, 152, 182, 213, 244, 27
 #       For example, the TZ spec "+01:0" will still work even though the minutes value is only one character long.
 ISO8601_REGEX = re.compile(r"(?P<year>[+-]?[0-9]+)(-(?P<month>[0-9]{1,2})(-(?P<day>[0-9]{1,2})"
                            r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?)?"
-                           r"((?P<separator2>.?)(?P<timezone>Z|(([-+])([0-9]{2})((:([0-9]{2}))|([0-9]{2}))?)))?)?)?)?"
+                           r"((?P<separator2>.?)(?P<timezone>Z|([-+]([0-9]{1,2}:[0-9]{2}|[0-9]{1,4}))))?)?)?)?"
                            )
-# Note: The re module apparently does not support branch reset groups that allow redefinition of the same group name in alternative branches as PCRE does.
-#       Using two different group names is also somewhat ugly, but other solutions might hugely inflate the expression. feel free to contribute a better solution.
+# CF (section 4.4) and UDUNITS allow the offset as "-6:00", or without a colon
+# using one or two digits (hours) or three or four digits (hours and minutes).
 TIMEZONE_REGEX = re.compile(
-    "(?P<prefix>[+-])(?P<hours>[0-9]{2})(?:(?::(?P<minutes1>[0-9]{2}))|(?P<minutes2>[0-9]{2}))?")
+    "(?P<prefix>[+-])(?:(?P<hours>[0-9]{1,2}):(?P<minutes>[0-9]{2})|(?P<packed>[0-9]{1,4}))")
 
 class real_datetime(datetime_python):
     """add dayofwk, dayofyr, daysinmonth attributes to python datetime instance"""
@@ -760,11 +760,15 @@ cdef _parse_timezone(tzstring):
     if tzstring is None:
         return 0
     m = TIMEZONE_REGEX.match(tzstring)
-    prefix, hours, minutes1, minutes2 = m.groups()
+    prefix, hours, minutes, packed = m.groups()
+    if packed is not None:
+        # one or two digits are hours, three or four digits are hours and minutes
+        if len(packed) <= 2:
+            hours, minutes = packed, 0
+        else:
+            hours, minutes = packed[:-2], packed[-2:]
     hours = int(hours)
-    # Note: Minutes don't have to be specified in tzstring, so if the group is not found it means minutes is 0.
-    #       Also, due to the timezone regex definition, there are two mutually exclusive groups that might hold the minutes value, so check both.
-    minutes = int(minutes1) if minutes1 is not None else int(minutes2) if minutes2 is not None else 0
+    minutes = int(minutes)
     if prefix == "-":
         hours = -hours
         minutes = -minutes
@@ -1697,84 +1701,84 @@ datetime object."""
 _illegal_s = re.compile(r"((^|[^%])(%%)*%s)")
 
 
-cdef _findall(text, substr):
-    # Also finds overlaps
-    sites = []
-    i = 0
-    while 1:
-        j = text.find(substr, i)
-        if j == -1:
-            break
-        sites.append(j)
-        i = j + 1
-    return sites
+# Split at complete strftime conversions, including %% and platform modifiers.
+_strftime_directives = re.compile(r"(%[-_0^#]*[0-9]*[EO]?.)", re.DOTALL)
 
-# Every 28 years the calendar repeats, except through century leap
-# years where it's 6 years.  But only if you're using the Gregorian
-# calendar.  ;)
-# Make also 4-digit negative years
-# Allow .%f for microseconds
+
+cdef _strftime_extended(fmt, timetuple):
+    year = timetuple[0]
+    # A full Gregorian cycle preserves leap years and ISO week boundaries.
+    # Keep the weekday and day of year supplied by the CF calendar.
+    proxy = 2000 + year % 400
+    tt = (proxy,) + timetuple[1:]
+    # A second rendering identifies year digits inside locale-specific formats.
+    # Both the century and each digit of the two-digit year differ.
+    probe = 1900 + (proxy + 55) % 100
+    probe_tt = (probe,) + timetuple[1:]
+    sign = "-" if year < 0 else ""
+    full = sign + "%04d" % abs(year)
+    short = sign + "%02d" % (abs(year) % 100)
+    fields = [(str(proxy), str(probe), full),
+              ("%02d" % (proxy % 100), "%02d" % (probe % 100), short),
+              (str(proxy // 100), str(probe // 100), sign + "%02d" % (abs(year) // 100))]
+    pieces = []
+    for i, part in enumerate(_strftime_directives.split(fmt)):
+        # Era names and alternative digits belong to the actual date whenever
+        # the platform can represent it.
+        if i % 2 and ("E" in part or "O" in part):
+            try:
+                pieces.append(time.strftime(part, timetuple))
+                continue
+            except (ValueError, OverflowError):
+                pass
+        rendered = time.strftime(part, tt)
+        if i % 2 and part != "%%":
+            if part.endswith(("G", "g")) and rendered.isdigit():
+                # A date near New Year can belong to the adjacent ISO year.
+                delta = (int(rendered) - proxy + 1) % 100 - 1
+                iso = year + delta
+                rendered = (("-" if iso < 0 else "") +
+                            ("%04d" % abs(iso) if part.endswith("G") else "%02d" % (abs(iso) % 100)))
+            else:
+                other = time.strftime(part, probe_tt)
+                if other != rendered:
+                    # All the digits of the stand-in fields differ, so the
+                    # common prefix ends where the year or century starts.
+                    pos = 0
+                    limit = min(len(rendered), len(other))
+                    while pos < limit and rendered[pos] == other[pos]:
+                        pos += 1
+                    for old, comparison, actual in fields:
+                        end = pos + len(old)
+                        if (rendered.startswith(old, pos) and
+                                other == rendered[:pos] + comparison + rendered[end:]):
+                            rendered = rendered[:pos] + actual + rendered[end:]
+                            break
+        pieces.append(rendered)
+    return "".join(pieces)
+
+
 cdef _strftime(datetime dt, fmt):
     if _illegal_s.search(fmt):
         raise TypeError("This strftime implementation does not handle %s")
-    # don't use strftime method at all.
-    # if dt.year > 1900:
-    #    return dt.strftime(fmt)
     if '%f' in fmt:
         if not fmt.endswith('.%f'):
             raise TypeError('If %f is used for microseconds it must be the'
                             ' at the end as .%f')
-        else:
-            ihavems = True
-            fmt1 = fmt[:-3]
+        fmt = fmt[:-3]
+        suffix = '.{:06d}'.format(dt.microsecond)
     else:
-        ihavems = False
-        fmt1 = fmt
+        suffix = ''
 
-    year = dt.year
-    # For every non-leap year century, advance by
-    # 6 years to get into the 28-year repeat cycle
-    delta = 2000 - year
-    off = 6 * (delta // 100 + delta // 400)
-    year = year + off
-
-    # Move to around the year 2000
-    year = year + ((2000 - year) // 28) * 28
     timetuple = dt.timetuple()
-    s1 = time.strftime(fmt1, (year,) + timetuple[1:])
-    twodigityear = '%y' in fmt1
-    if twodigityear:
-        sites1 = _findall(s1, str(year)[-2:])
-    else:
-        sites1 = _findall(s1, str(year))
-
-    s2 = time.strftime(fmt1, (year + 28,) + timetuple[1:])
-    if twodigityear:
-       sites2 = _findall(s2, str(year + 28)[-2:])
-    else:
-       sites2 = _findall(s2, str(year + 28))
-
-    sites = []
-    for site in sites1:
-        if site in sites2:
-            sites.append(site)
-
-    s = s1
-    if dt.year < 0:
-        syear = "%05d" % (dt.year,)
-    else:
-        syear = "%04d" % (dt.year,)
-    n=4
-    if twodigityear:
-        syear = syear[-2:]
-        if dt.year < 0:
-            syear = '-'+syear
-        n=2
-    for site in sites:
-        s = s[:site] + syear + s[site + n:]
-    if ihavems:
-        s = s + '.{:06d}'.format(dt.microsecond)
-    return s
+    if 1000 <= dt.year <= 9999:
+        try:
+            return time.strftime(fmt, timetuple) + suffix
+        except ValueError:
+            # Some platforms reject %y before 1900.
+            if dt.year >= 1900:
+                raise
+    return _strftime_extended(fmt, timetuple) + suffix
 
 cdef bint is_leap_julian(int year, bint has_year_zero):
     "Return 1 if year is a leap year in the Julian calendar, 0 otherwise."

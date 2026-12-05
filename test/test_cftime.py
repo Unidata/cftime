@@ -1476,6 +1476,7 @@ class issue17TestCase(unittest.TestCase):
     """Regression tests for issue #17/#669."""
     # issue 17 / 699: timezone formats not supported correctly
     # valid timezone formats are: +-hh, +-hh:mm, +-hhmm
+    # CF section 4.4 also allows one digit hours: +-h, +-h:mm, +-hmm
 
     def setUp(self):
         pass
@@ -1500,12 +1501,20 @@ class issue17TestCase(unittest.TestCase):
         for datestr in ("2017-05-01 00:00+01:0", "2017-05-01 00:00+01:", "2017-05-01 00:00+01:5"):
             d = _parse_date(datestr)
             assert_equal(d, expected_parsed_date)
-        # these should not even be parseable as datestrings but are parseable anyway with ignored timezone
-        # this is because the module also supports some legacy, non-standard time strings
-        expected_parsed_date = (2017, 5, 1, 0, 0, 0, 0, 0.0)
-        for datestr in ("2017-05-01 00:00+1",):
-            d = _parse_date(datestr)
-            assert_equal(d, expected_parsed_date)
+
+    def test_parse_date_tz_cf_forms(self):
+        "Test the time zone forms allowed by CF section 4.4 and UDUNITS"
+        # the example from the CF conventions, six hours west of UTC
+        assert_equal(_parse_date("1992-10-8 15:15:42.5 -6:00"),
+                     (1992, 10, 8, 15, 15, 42, 500000, -360.0))
+        # without a colon, one or two digits are hours
+        for datestr in ("2017-05-01 00:00+1", "2017-05-01 00:00 +1", "2017-05-01 00:00+01"):
+            assert_equal(_parse_date(datestr), (2017, 5, 1, 0, 0, 0, 0, 60.0))
+        # three or four digits are hours and minutes
+        for datestr in ("2017-05-01 00:00 +530", "2017-05-01 00:00 +0530", "2017-05-01 00:00 +5:30"):
+            assert_equal(_parse_date(datestr), (2017, 5, 1, 0, 0, 0, 0, 330.0))
+        d = num2date(0, units="seconds since 1992-10-8 15:15:42.5 -6:00", calendar="standard")
+        assert_equal(d, real_datetime(1992, 10, 8, 21, 15, 42, 500000))
 
     def test_parse_date_requires_month_and_day(self):
         for datestr in ("2017", "2017-05", "0347-01"):
@@ -1842,6 +1851,30 @@ def test_string_format2():
     assert dt.strftime('%Y-%m-%d %H:%M:%S') == '-0713-01-01 12:00:00'
     assert dt.strftime('%Y-%m-%d %H:%M:%S.%f') == '-0713-01-01 12:00:00.000010'
     assert dt.strftime('%d.%m.%Y %H:%M:%S.%f') == '01.01.-0713 12:00:00.000010'
+
+@pytest.mark.parametrize("year,long_year,short_year", [
+    (2020, "2020", "20"), (7, "0007", "07"), (0, "0000", "00"),
+    (-713, "-0713", "-13"), (12345, "12345", "45"),
+])
+def test_strftime_mixed_years(year, long_year, short_year):
+    dt = cftime.datetime(year, 3, 5, microsecond=3, calendar="proleptic_gregorian")
+    assert dt.strftime("%Y%y %y%Y %%Y %%y 1980.%f") == (
+        f"{long_year}{short_year} {short_year}{long_year} %Y %y 1980.000003"
+    )
+
+
+@pytest.mark.parametrize("fmt", ["%x", "%c", "%C", "%D", "%F", "%G", "%g"])
+@pytest.mark.parametrize("date", [(2020, 3, 5), (2019, 12, 30), (2016, 1, 1),
+                                  (1500, 3, 5)])
+def test_strftime_year_directives(date, fmt):
+    ref = datetime(*date)
+    try:
+        expected = ref.strftime(fmt)
+    except ValueError:
+        pytest.skip(f"{fmt} unavailable for this date on this platform")
+    dt = cftime.datetime(*date, calendar="proleptic_gregorian")
+    assert dt.strftime(fmt) == expected
+
 
 def test_strptime():
     d = cftime.datetime.strptime('24/Aug/2004:17:57:26 +0200', '%d/%b/%Y:%H:%M:%S %z',calendar='julian',has_year_zero=True)

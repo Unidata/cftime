@@ -1,5 +1,6 @@
 since version 1.6.6.1 release
 =============================
+* format four- and two-digit years together and use the correct year in localized dates (issue #442).
 * Fix millisecond rounding carry in isoformat (PR #428).
 * preserve extended-precision microseconds next to whole seconds in num2date (PR #432).
 * select the closest record when nearest-time lookup uses an irregular time axis (PR #430).
@@ -14,6 +15,9 @@ since version 1.6.6.1 release
   units string is missing the month or day (issue #342).
 * keep the dtype and exact values of date2num results when the input dates are masked,
   instead of passing them through a float array (PR #444).
+* parse the time zone offsets allowed by CF section 4.4 in the units string, such as
+  "-6:00" in "seconds since 1992-10-8 15:15:42.5 -6:00", "+1" and "+530". These were
+  ignored or read as the wrong offset.
 
 version 1.6.6.1 (release tag v1.6.6.1)
 ======================================
