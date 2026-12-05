@@ -1433,6 +1433,30 @@ class DateTime(unittest.TestCase):
         for func in [invalid_year, invalid_month, invalid_day, invalid_gregorian_date]:
             self.assertRaises(ValueError, func)
 
+    def test_hash(self):
+        pairs = [
+            (datetimex(2026, 10, 12), datetimex(2026, 9, 29, calendar='julian')),
+            # times of day that are exact binary fractions of a day: cross-calendar
+            # conversion goes through a fractional Julian day, which is only
+            # microsecond-exact where np.longdouble is wider than float64
+            (DatetimeGregorian(2026, 10, 12, 6), DatetimeJulian(2026, 9, 29, 6)),
+            (DatetimeProlepticGregorian(1500, 3, 10), DatetimeJulian(1500, 2, 29)),
+            (cftime.datetime(-1, 5, 5, 6, calendar='proleptic_gregorian', has_year_zero=False),
+             cftime.datetime(0, 5, 7, 6, calendar='julian', has_year_zero=True)),
+            (DatetimeProlepticGregorian(10000, 1, 1), DatetimeJulian(9999, 10, 20)),
+            (datetimex(2026, 10, 12), datetime(2026, 10, 12)),
+            (DatetimeProlepticGregorian(1500, 3, 10, 2, 30, 59, 999999),
+             datetime(1500, 3, 10, 2, 30, 59, 999999)),
+        ]
+        for d1, d2 in pairs:
+            with self.subTest(d1=d1, d2=d2):
+                self.assertEqual(d1, d2)
+                self.assertEqual(d2, d1)
+                self.assertEqual(hash(d1), hash(d2))
+                self.assertEqual({d1: 'observation'}[d2], 'observation')
+                self.assertEqual({d2: 'observation'}[d1], 'observation')
+                self.assertEqual(len({d1, d2}), 1)
+
     def test_richcmp(self):
         # compare datetime and datetime
         self.assertTrue(self.date1_365_day == self.date1_365_day)

@@ -1456,6 +1456,16 @@ The default format of the string produced by strftime is controlled by self.form
             raise ValueError('illegal timespec')
 
     def __hash__(self):
+        if self.calendar and self.calendar not in _idealized_calendars:
+            ordinal = self.toordinal()
+            try:
+                # Python ordinal 1 is Julian day 1721426 (0001-01-01).
+                d = datetime_python.fromordinal(ordinal - 1721425)
+            except (ValueError, OverflowError):
+                return hash((ordinal, self.hour, self.minute,
+                             self.second, self.microsecond))
+            return hash(d.replace(hour=self.hour, minute=self.minute,
+                                  second=self.second, microsecond=self.microsecond))
         try:
             d = self._to_real_datetime()
         except ValueError:
