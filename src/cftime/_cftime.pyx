@@ -12,7 +12,6 @@ import re
 import time
 from datetime import datetime as datetime_python
 from datetime import timedelta, MINYEAR, MAXYEAR
-from os.path import commonprefix as _commonprefix
 import warnings
 from ._strptime import _strptime
 
@@ -1743,7 +1742,10 @@ cdef _strftime_extended(fmt, timetuple):
                 if other != rendered:
                     # All the digits of the stand-in fields differ, so the
                     # common prefix ends where the year or century starts.
-                    pos = len(_commonprefix((rendered, other)))
+                    pos = 0
+                    limit = min(len(rendered), len(other))
+                    while pos < limit and rendered[pos] == other[pos]:
+                        pos += 1
                     for old, comparison, actual in fields:
                         end = pos + len(old)
                         if (rendered.startswith(old, pos) and
