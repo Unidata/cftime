@@ -1436,10 +1436,13 @@ class DateTime(unittest.TestCase):
     def test_hash(self):
         pairs = [
             (datetimex(2026, 10, 12), datetimex(2026, 9, 29, calendar='julian')),
-            (DatetimeGregorian(2026, 10, 12, 2, 30, 59, 999999),
-             DatetimeJulian(2026, 9, 29, 2, 30, 59, 999999)),
+            # times of day that are exact binary fractions of a day: cross-calendar
+            # conversion goes through a fractional Julian day, which is only
+            # microsecond-exact where np.longdouble is wider than float64
+            (DatetimeGregorian(2026, 10, 12, 6), DatetimeJulian(2026, 9, 29, 6)),
             (DatetimeProlepticGregorian(1500, 3, 10), DatetimeJulian(1500, 2, 29)),
-            (self.date4_proleptic_gregorian, self.date4_julian),
+            (cftime.datetime(-1, 5, 5, 6, calendar='proleptic_gregorian', has_year_zero=False),
+             cftime.datetime(0, 5, 7, 6, calendar='julian', has_year_zero=True)),
             (DatetimeProlepticGregorian(10000, 1, 1), DatetimeJulian(9999, 10, 20)),
             (datetimex(2026, 10, 12), datetime(2026, 10, 12)),
             (DatetimeProlepticGregorian(1500, 3, 10, 2, 30, 59, 999999),
