@@ -2388,6 +2388,29 @@ def test_date2num_masked_longdouble(calendar):
     assert_equal(restored.compressed(), dates.compressed())
 
 
+@pytest.mark.parametrize("unit", ["microseconds", "milliseconds"])
+@pytest.mark.parametrize("longdouble", [False, True])
+@pytest.mark.parametrize("mask", [
+    [False, True], [True, False], [False, False], [True, True]
+])
+@pytest.mark.parametrize("shape", [(2,), (1, 2)])
+def test_date2num_masked_precision(unit, longdouble, mask, shape):
+    date = cftime.datetime(2000, 1, 1, microsecond=123457, calendar="noleap")
+    units = f"{unit} since 0000-01-01"
+    dates = np.ma.array([date, date], mask=mask).reshape(shape)
+    expected = date2num([date, date], units, longdouble=longdouble).reshape(shape)
+    result = date2num(dates, units, longdouble=longdouble)
+
+    assert result.shape == dates.shape
+    np.testing.assert_array_equal(np.ma.getmaskarray(result), dates.mask)
+    if not np.all(mask):
+        assert result.dtype == expected.dtype
+        np.testing.assert_array_equal(result[~dates.mask], expected[~dates.mask])
+    if unit == "microseconds" or (longdouble and np.finfo(np.longdouble).precision >= 18):
+        restored = num2date(result, units, calendar="noleap")
+        np.testing.assert_array_equal(restored[~dates.mask], dates[~dates.mask])
+
+
 def test_date2num_numpy_datetime64():
     # Array
     array = np.array([

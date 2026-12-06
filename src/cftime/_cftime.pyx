@@ -284,7 +284,7 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     times = []
     for n, date in enumerate(dates.flat):
         if ismasked and mask.flat[n]:
-            times.append(None)
+            times.append(0)
             continue
 
         # use python datetime if possible.
@@ -321,9 +321,7 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
             times.append(quotient)
 
     if ismasked: # convert to masked array if input was masked array
-        dtype = np.longdouble if longdouble else float
-        times = np.array(times, dtype=dtype)  # None -> nan
-        times = np.ma.masked_invalid(times)
+        times = np.ma.array(times, mask=mask.ravel())
         if isscalar:
             return times[0]
         else:
