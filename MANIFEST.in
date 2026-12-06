@@ -3,5 +3,7 @@ include pyproject.toml
 include Changelog
 exclude *.legacy
 recursive-include src *.py
+recursive-include src *.pyi
 recursive-include src *.pyx
+include src/cftime/py.typed
 recursive-include test *.py
