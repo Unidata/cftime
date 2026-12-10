@@ -2236,6 +2236,19 @@ def test_num2date_python_datetimes_late_1582_basedate(standard_calendar, basedat
         assert result == expected
 
 
+@pytest.mark.parametrize("fraction,microsecond", [
+    ("25", 250000),
+    ("000249", 249),
+    ("0002499", 249),
+    ("99999999999999999", 999999),
+])
+def test_fractional_reference_time(fraction, microsecond):
+    units = f"microseconds since 2000-01-01 00:00:00.{fraction}"
+    reference = DatetimeGregorian(2000, 1, 1, microsecond=microsecond)
+    assert num2date(0, units) == reference
+    assert date2num(reference, units) == 0
+
+
 @pytest.mark.parametrize("real_world_calendar", _NO_YEAR_ZERO_CALENDARS)
 def test_num2date_invalid_zero_reference_year(real_world_calendar):
     units = "days since 0000-01-01"
