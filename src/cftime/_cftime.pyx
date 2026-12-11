@@ -214,7 +214,12 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     # Convert numpy.datetime64 to a list to convert them to datetime instances.
     if hasattr(dates, "dtype"):
         if np.issubdtype(dates.dtype, np.datetime64):
-            dates = dates.tolist()
+            # Normalize to microsecond precision, the finest resolution cftime
+            # supports, before calling tolist(): it returns integers for the
+            # sub-microsecond precisions (ns, ps, fs, as) and date objects for
+            # the date precisions (D, W, M, Y), and neither can be converted to
+            # a datetime instance further down.
+            dates = dates.astype("datetime64[us]").tolist()
 
     # are all input dates 'real' python datetime objects?
     dates = np.asanyarray(dates) # convert to numpy array

@@ -2427,6 +2427,38 @@ def test_date2num_numpy_datetime64():
     assert out == np.int64(123)
 
 
+def test_date2num_numpy_datetime64_precisions():
+    # numpy's tolist() returns integers for the sub-microsecond precisions
+    # (ns, ps, fs, as) and date objects for the date precisions (D, W, M, Y),
+    # so date2num has to normalize the input before converting it.
+    units = "seconds since 1970-01-01T00:00:00"
+    expected = np.array([0, 86400])
+    for dtype in [
+        "datetime64[s]",
+        "datetime64[ms]",
+        "datetime64[us]",
+        "datetime64[ns]",
+        "datetime64[D]",
+    ]:
+        array = np.array(["1970-01-01", "1970-01-02"]).astype(dtype)
+        out = date2num(array, units=units, calendar="gregorian")
+        np.testing.assert_array_equal(out, expected)
+
+    # the scalar path takes the same route
+    out = date2num(
+        np.datetime64("1970-01-02", "ns"), units=units, calendar="gregorian"
+    )
+    assert out == np.int64(86400)
+
+    # and masked arrays keep their mask
+    array = np.ma.array(
+        ["1970-01-01", "1970-01-02"], dtype="datetime64[ns]", mask=[False, True]
+    )
+    out = date2num(array, units=units, calendar="gregorian")
+    np.testing.assert_array_equal(np.ma.getmaskarray(out), [False, True])
+    np.testing.assert_array_equal(out[~array.mask], expected[~array.mask])
+
+
 def test_num2date_preserves_shape():
     # The optimized num2date algorithm operates on a flattened array.  This
     # check ensures that the original shape of the times is restored in the

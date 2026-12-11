@@ -18,6 +18,8 @@ since version 1.6.6.1 release
 * parse the time zone offsets allowed by CF section 4.4 in the units string, such as
   "-6:00" in "seconds since 1992-10-8 15:15:42.5 -6:00", "+1" and "+530". These were
   ignored or read as the wrong offset.
+* accept numpy datetime64 input to date2num at every precision, including the nanosecond
+  and day precisions, whose tolist() conversion returns integers and date objects (issue #450).
 
 version 1.6.6.1 (release tag v1.6.6.1)
 ======================================
