@@ -2424,6 +2424,23 @@ def test_date2num_masked_precision(unit, longdouble, mask, shape):
         np.testing.assert_array_equal(restored[~dates.mask], dates[~dates.mask])
 
 
+@pytest.mark.parametrize("dates, units", [
+    (np.ma.array([[Datetime360Day(2000, 1, 1), DatetimeNoLeap(2000, 3, 1)]],
+                 mask=[[True, False]]), "days since 2000-01-01"),
+    (np.ma.array([DatetimeProlepticGregorian(1, 1, 1, has_year_zero=False),
+                  DatetimeProlepticGregorian(1, 1, 1, has_year_zero=True)],
+                 mask=[True, False]), "days since 0000-01-01"),
+    (np.ma.array(["2000-01-01", "2000-01-02"], dtype="datetime64[D]",
+                 mask=[True, False]), "days since 2000-01-01"),
+    (np.ma.array([datetime(2000, 1, 1, tzinfo=est), None],
+                 mask=[False, True]), "hours since 2000-01-01"),
+])
+def test_date2num_infers_from_unmasked_dates(dates, units):
+    result = date2num(dates, units)
+    assert_equal(result.mask, dates.mask)
+    assert_equal(result.compressed(), date2num(dates.compressed(), units))
+
+
 def test_date2num_numpy_datetime64():
     # Array
     array = np.array([

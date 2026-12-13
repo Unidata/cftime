@@ -165,7 +165,7 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     Valid calendars **'standard', 'gregorian', 'proleptic_gregorian', 'tai',
     'noleap', '365_day', '360_day', 'julian', 'all_leap', '366_day'**.
     Default is `None` which means the calendar associated with the first
-    input datetime instance will be used.
+    unmasked input datetime instance will be used.
 
     **has_year_zero**: If set to True, astronomical year numbering
     is used and the year zero exists.  If set to False for real-world
@@ -225,17 +225,27 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     dates = np.asanyarray(dates) # convert to numpy array
     shape = dates.shape # save shape of input
     all_python_datetimes = True
-    for date in dates.flat:
-        if not isinstance(date,datetime_python):
-           all_python_datetimes = False
-           break
+    first_index = None
+    for n, date in enumerate(dates.flat):
+        if ismasked and mask.flat[n]:
+            continue
+        if first_index is None:
+            first_index = n
+        if not isinstance(date, datetime_python):
+            all_python_datetimes = False
+            break
+
+    if first_index is None:
+        # Keep using the underlying first date for fully masked arrays.
+        first_index = 0
+        all_python_datetimes = False
 
     # if has_year_zero is None and calendar is None, use first input cftime.datetime instance
     # to determine if year zero is to be included.
     # If calendar is specified, use calendar specific defaults
     if has_year_zero is None:
         if calendar is None:
-            d0 = dates.item(0)
+            d0 = dates.item(first_index)
             if isinstance(d0,datetime_python):
                 has_year_zero = False
             else:
@@ -252,7 +262,7 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
         if all_python_datetimes:
             calendar = 'proleptic_gregorian'
         else:
-            d0 = dates.item(0)
+            d0 = dates.item(first_index)
             if isinstance(d0,datetime_python):
                 calendar = 'proleptic_gregorian' 
             else:
