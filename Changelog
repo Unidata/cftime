@@ -1,5 +1,7 @@
 since version 1.6.6.1 release
 =============================
+* ignore masked dates when inferring the calendar, year zero convention and
+  Python datetime handling in date2num.
 * preserve microsecond precision when parsing fractional seconds in reference dates.
 * format four- and two-digit years together and use the correct year in localized dates (issue #442).
 * Fix millisecond rounding carry in isoformat (PR #428).
