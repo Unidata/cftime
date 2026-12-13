@@ -1189,6 +1189,33 @@ class TestDate2index(unittest.TestCase):
         assert date2index(date, timeArray, calendar="gregorian",
             select="nearest")==3
 
+    def test_issue452(self):
+        # an exact match at an endpoint has no neighbor beyond it, so
+        # 'before'/'after' must raise instead of returning -1 or N.
+        units = 'days since 2024-01-01'
+        for values in ([0, 1, 2], [0, 1, 5], [0]):
+            times = CFTimeVariable(values=values, units=units)
+            first, last = num2date([values[0], values[-1]], units)
+            n = len(values)
+            for select in ['exact', 'nearest']:
+                assert date2index(first, times, select=select) == 0
+                assert date2index(last, times, select=select) == n-1
+            # scalars, and sequences where only one date is at the endpoint.
+            for dates in (first, num2date(values, units)):
+                self.assertRaises(
+                    ValueError, date2index, dates, times, select='before')
+            for dates in (last, num2date(values, units)):
+                self.assertRaises(
+                    ValueError, date2index, dates, times, select='after')
+            # the neighbor on the other side is still returned.
+            if n > 1:
+                assert date2index(first, times, select='after') == 1
+                assert date2index(last, times, select='before') == n-2
+                assert_equal(date2index(num2date(values[:-1], units), times,
+                                        select='after'), np.arange(1, n))
+                assert_equal(date2index(num2date(values[1:], units), times,
+                                        select='before'), np.arange(n-1))
+
 
 class issue584TestCase(unittest.TestCase):
     """Regression tests for issue #584."""
