@@ -970,14 +970,25 @@ def time2index(times, nctime, calendar=None, select='exact'):
         # 'after' == 'exact'+1
         try:
             index = time2index(times, nctime, calendar=calendar, select='exact')
+        except ValueError:
+            pass
+        else:
+            # the shifted index must still lie on the time axis (issue #452).
+            # Raise outside the try block, so the error is not swallowed.
             if select == 'nearest':
                 return index
             elif select == 'before':
-                return index-1
+                index = index-1
+                if np.any(index < 0):
+                    raise ValueError(
+                        'There is no time in **nctime** before some of the times given.')
+                return index
             else:
-                return index+1
-        except ValueError:
-            pass
+                index = index+1
+                if np.any(index >= len(nctime)):
+                    raise ValueError(
+                        'There is no time in **nctime** after some of the times given.')
+                return index
 
     num = np.atleast_1d(times)
     N = len(nctime)
