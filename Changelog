@@ -1,5 +1,7 @@
 since version 1.6.6.1 release
 =============================
+* convert microsecond counts to long double through int64 in date2num, so
+  longdouble=True keeps full precision on platforms without strtold_l (e.g. OpenBSD).
 * ignore masked dates when inferring the calendar, year zero convention and
   Python datetime handling in date2num.
 * preserve microsecond precision when parsing fractional seconds in reference dates.
