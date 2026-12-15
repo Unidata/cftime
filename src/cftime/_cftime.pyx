@@ -330,7 +330,10 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
                 munit = (unit_timedelta.days * 86400000000 +
                          unit_timedelta.seconds * 1000000 +
                          unit_timedelta.microseconds)
-                quotient = np.longdouble(mtd) / np.longdouble(munit)
+                # Cast through np.int64: np.longdouble(<python int>) parses the
+                # decimal string with strtold_l, and where that is unavailable
+                # (e.g. OpenBSD) numpy falls back to strtod (double precision).
+                quotient = np.longdouble(np.int64(mtd)) / np.longdouble(np.int64(munit))
             else:
                 quotient = td / unit_timedelta
             times.append(quotient)
