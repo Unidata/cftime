@@ -1,5 +1,9 @@
+
 version 1.6.7 release
 =====================
+* strftime accepts %f anywhere in the format, as datetime.strftime does, e.g.
+  '%H:%M:%S,%f' or '%Y%m%dT%H%M%S%f', instead of raising TypeError unless the format
+  ends with '.%f'. An escaped '%%f' is now a literal '%f'.
 * convert microsecond counts to long double through int64 in date2num, so
   longdouble=True keeps full precision on platforms without strtold_l (e.g. OpenBSD).
 * ignore masked dates when inferring the calendar, year zero convention and
@@ -29,6 +33,8 @@ version 1.6.7 release
   exactly matches the first (last) time, instead of returning -1 (the axis length) (issue #452).
 * Added PEP 561 inline typing metadata and type stubs for cftime to enable IDE autocompletion and 
   static type checking (mypy / pyright) for cftime's Cython extension module (issue #349, PR #447).
+* declare that the extension module can run without the GIL, so importing cftime no
+  longer enables the GIL on free-threaded Python.
 
 version 1.6.6.1 (release tag v1.6.6.1)
 ======================================

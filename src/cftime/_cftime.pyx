@@ -1801,23 +1801,21 @@ cdef _strftime(datetime dt, fmt):
     if _illegal_s.search(fmt):
         raise TypeError("This strftime implementation does not handle %s")
     if '%f' in fmt:
-        if not fmt.endswith('.%f'):
-            raise TypeError('If %f is used for microseconds it must be the'
-                            ' at the end as .%f')
-        fmt = fmt[:-3]
-        suffix = '.{:06d}'.format(dt.microsecond)
-    else:
-        suffix = ''
+        # time.strftime has no %f; fill in the microseconds wherever %f appears,
+        # as datetime.strftime does, leaving an escaped %%f as it is.
+        microsecond = '{:06d}'.format(dt.microsecond)
+        fmt = ''.join(microsecond if i % 2 and part == '%f' else part
+                      for i, part in enumerate(_strftime_directives.split(fmt)))
 
     timetuple = dt.timetuple()
     if 1000 <= dt.year <= 9999:
         try:
-            return time.strftime(fmt, timetuple) + suffix
+            return time.strftime(fmt, timetuple)
         except ValueError:
             # Some platforms reject %y before 1900.
             if dt.year >= 1900:
                 raise
-    return _strftime_extended(fmt, timetuple) + suffix
+    return _strftime_extended(fmt, timetuple)
 
 cdef bint is_leap_julian(int year, bint has_year_zero):
     "Return 1 if year is a leap year in the Julian calendar, 0 otherwise."
