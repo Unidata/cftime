@@ -1,5 +1,8 @@
 since version 1.6.6.1 release
 =============================
+* strftime accepts %f anywhere in the format, as datetime.strftime does, e.g.
+  '%H:%M:%S,%f' or '%Y%m%dT%H%M%S%f', instead of raising TypeError unless the format
+  ends with '.%f'. An escaped '%%f' is now a literal '%f'.
 * convert microsecond counts to long double through int64 in date2num, so
   longdouble=True keeps full precision on platforms without strtold_l (e.g. OpenBSD).
 * ignore masked dates when inferring the calendar, year zero convention and

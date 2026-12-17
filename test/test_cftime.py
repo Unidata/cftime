@@ -1914,6 +1914,17 @@ def test_strftime_mixed_years(year, long_year, short_year):
     )
 
 
+@pytest.mark.parametrize("fmt", ["%H:%M:%S,%f", "%Y%m%dT%H%M%S%f", "%f", "%f %Y",
+                                 "%S.%f", "100%%f %Y", "%Y %%f", "%%%f"])
+@pytest.mark.parametrize("year", [2024, 1500, 12345, -713])
+def test_strftime_microseconds_anywhere(year, fmt):
+    # like datetime.strftime, %f may appear anywhere and %%f is a literal %f
+    dt = cftime.datetime(year, 3, 5, 6, 7, 8, 90123, calendar="noleap")
+    expected = datetime(2024, 3, 5, 6, 7, 8, 90123).strftime(fmt)
+    expected = expected.replace("2024", dt.strftime("%Y"))
+    assert dt.strftime(fmt) == expected
+
+
 @pytest.mark.parametrize("fmt", ["%x", "%c", "%C", "%D", "%F", "%G", "%g"])
 @pytest.mark.parametrize("date", [(2020, 3, 5), (2019, 12, 30), (2016, 1, 1),
                                   (1500, 3, 5)])
