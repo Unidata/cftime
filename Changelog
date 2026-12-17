@@ -27,6 +27,8 @@ since version 1.6.6.1 release
   and day precisions, whose tolist() conversion returns integers and date objects (issue #450).
 * date2index and time2index raise ValueError for select='before' ('after') when a time
   exactly matches the first (last) time, instead of returning -1 (the axis length) (issue #452).
+* declare that the extension module can run without the GIL, so importing cftime no
+  longer enables the GIL on free-threaded Python.
 
 version 1.6.6.1 (release tag v1.6.6.1)
 ======================================
