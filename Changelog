@@ -1,6 +1,8 @@
 
 version 1.6.7 release
 =====================
+* isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
+  '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 * strftime accepts %f anywhere in the format, as datetime.strftime does, e.g.
   '%H:%M:%S,%f' or '%Y%m%dT%H%M%S%f', instead of raising TypeError unless the format
   ends with '.%f'. An escaped '%%f' is now a literal '%f'.

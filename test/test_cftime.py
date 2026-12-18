@@ -1994,6 +1994,22 @@ def test_isoformat_millisecond_carry(calendar, sep, date_args, expected):
     assert date.to_tuple() == date_args
 
 
+@pytest.mark.parametrize('sep', ['T', ' '])
+@pytest.mark.parametrize('date_args, expected', [
+    ((2026, 1, 1, 0, 0, 0, 999499), '2026-01-01T00:00:00.999'),
+    ((2026, 1, 1, 0, 0, 0, 999500), '2026-01-01T00:00:01.000'),
+    ((2026, 1, 1, 0, 0, 59, 999999), '2026-01-01T00:01:00.000'),
+    ((2026, 1, 1, 0, 59, 59, 999999), '2026-01-01T01:00:00.000'),
+    ((2026, 1, 1, 22, 59, 59, 999999), '2026-01-01T23:00:00.000'),
+    # the next day depends on the calendar, so this one is truncated
+    ((2026, 1, 31, 23, 59, 59, 999999), '2026-01-31T23:59:59.999'),
+])
+def test_isoformat_millisecond_carry_without_calendar(sep, date_args, expected):
+    date = datetimex(*date_args, calendar='')
+    assert date.isoformat(sep, timespec='milliseconds') == expected.replace('T', sep)
+    assert date.to_tuple() == date_args
+
+
 def test_dayofyr_after_replace(date_type):
     date = date_type(1, 1, 1)
     assert date.dayofyr == 1

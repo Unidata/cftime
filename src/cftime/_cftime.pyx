@@ -1470,6 +1470,21 @@ The default format of the string produced by strftime is controlled by self.form
                 if millisecs == 1000 and self.calendar:
                     rounded = self + timedelta(microseconds=1000000 - self.microsecond)
                     return rounded.isoformat(sep=sep, timespec=timespec)
+                if millisecs == 1000:
+                    # no calendar, so no date arithmetic: carry the rounding into the
+                    # second, minute and hour by hand. Crossing midnight would need the
+                    # month lengths, so there the milliseconds are truncated instead.
+                    if (self.hour, self.minute, self.second) == (23, 59, 59):
+                        millisecs = 999
+                    else:
+                        hour, minute, sec = self.hour, self.minute, self.second + 1
+                        if sec == 60:
+                            minute, sec = minute + 1, 0
+                        if minute == 60:
+                            hour, minute = hour + 1, 0
+                        form = form0 + '{:s}{:02d}:{:02d}:{:02d}.000'
+                        return form.format(self.year, self.month, self.day, sep,
+                                           hour, minute, sec)
                 second += '.{:03d}'.format(millisecs)
             elif timespec == 'microseconds':
                 second += '.{:06d}'.format(self.microsecond)
