@@ -1,6 +1,8 @@
 
 post version 1.6.7 release
 ==========================
+* propagate floating-point NaNs in datetime addition and subtraction so that
+  missing dates in object arrays leave other entries unaffected (issue #145).
 * isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 
