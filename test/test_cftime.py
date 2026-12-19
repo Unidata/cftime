@@ -1964,6 +1964,20 @@ def test_strptime():
         raise AssertionError
 
 
+@pytest.mark.parametrize("calendar, datestring, expected", [
+    ("360_day", "2001-03-01 00:15 +0100", (2001, 2, 30, 23, 15)),
+    ("360_day", "2001-01-30 23:15 -0130", (2001, 2, 1, 0, 45)),
+    ("noleap", "2020-03-01 00:15 +0100", (2020, 2, 28, 23, 15)),
+    ("julian", "1900-03-01 00:15 +0100", (1900, 2, 29, 23, 15)),
+    ("standard", "1582-10-15 00:15 +0100", (1582, 10, 4, 23, 15)),
+    (None, "2001-03-01 00:15 +0100", (2001, 2, 28, 23, 15)),
+])
+def test_strptime_timezone_calendar(calendar, datestring, expected):
+    result = cftime.datetime.strptime(datestring, "%Y-%m-%d %H:%M %z", calendar=calendar)
+    assert type(result) is cftime.datetime
+    assert result.to_tuple() == expected + (0, 0)
+
+
 def test_string_isoformat():
     dt = cftime.datetime(-4713, 1, 1, 12, 0, 0, 10)
     assert dt.isoformat() == '-4713-01-01T12:00:00.000010'

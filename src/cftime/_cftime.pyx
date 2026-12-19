@@ -1344,9 +1344,6 @@ The default format of the string produced by strftime is controlled by self.form
         special_fd = ['a', 'A', 'w', 'j', 'U', 'W', 'G', 'u', 'V']
         try:
             pydatetime = datetime_python.strptime(datestring, format)
-            # remove time zone offset
-            if getattr(pydatetime, 'tzinfo',None) is not None:
-                 pydatetime = pydatetime.replace(tzinfo=None) - pydatetime.utcoffset()
             compatible_date =\
             calendar == 'proleptic_gregorian' or calendar == 'tai' or \
             (calendar in ['gregorian','standard'] and (pydatetime.year > 1582 or \
@@ -1355,10 +1352,18 @@ The default format of the string produced by strftime is controlled by self.form
             if not compatible_date and any(x in special_fd for x in fd):
                 msg='one of the supplied format directives may not be consistent with the chosen calendar'
                 raise KeyError(msg)
-            # convert the cftime datetime instance
-            return datetime(pydatetime.year, pydatetime.month, pydatetime.day,
-                            pydatetime.hour, pydatetime.minute, pydatetime.second,
-                            pydatetime.microsecond, calendar=calendar, has_year_zero=has_year_zero)
+            # Crossing midnight must follow the requested calendar's month lengths.
+            offset = pydatetime.utcoffset()
+            if offset and calendar:
+                local = datetime(*to_tuple(pydatetime), calendar=calendar,
+                                 has_year_zero=has_year_zero)
+                utc = local - offset
+                return datetime(*utc.to_tuple(), calendar=utc.calendar,
+                                has_year_zero=utc.has_year_zero)
+            if offset:  # Calendar-free instances do not support date arithmetic.
+                pydatetime = pydatetime.replace(tzinfo=None) - offset
+            return datetime(*to_tuple(pydatetime), calendar=calendar,
+                            has_year_zero=has_year_zero)
         # otherwise use a stripped-down version of C-python's _strptime.py
         # (doesn't understand all possible formats, just
         # 'y','Y','m','B','b','d','H','M','S' and 'f')
