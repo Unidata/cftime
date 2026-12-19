@@ -1109,6 +1109,12 @@ cfwarnmsg="this date/calendar/year zero convention is not supported by CF"
 class CFWarning(UserWarning):
     pass
 
+cdef _missing_or_not_implemented(value):
+    # Object arrays can mix cftime dates with floating NaNs for missing dates.
+    if isinstance(value, (float, np.floating)) and np.isnan(value):
+        return value
+    return NotImplemented
+
 @cython.embedsignature(True)
 cdef class datetime(object):
     """
@@ -1646,7 +1652,7 @@ The default format of the string produced by strftime is controlled by self.form
             has_year_zero = other.has_year_zero
             delta = self
         else:
-            return NotImplemented
+            return _missing_or_not_implemented(other if isinstance(self, datetime) else self)
         # return calendar-specific subclasses for backward compatibility,
         # even though after 1.3.0 this is no longer necessary.
         if calendar == '360_day':
@@ -1737,7 +1743,7 @@ datetime object."""
                 else:
                     return NotImplemented
             else:
-                return NotImplemented
+                return _missing_or_not_implemented(other)
         else:
             if isinstance(self, datetime_python):
                 # real_datetime - datetime
@@ -1750,7 +1756,7 @@ datetime object."""
                     raise TypeError(msg)
                 return self - other._to_real_datetime()
             else:
-                return NotImplemented
+                return _missing_or_not_implemented(self)
 
 _illegal_s = re.compile(r"((^|[^%])(%%)*%s)")
 
