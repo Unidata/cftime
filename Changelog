@@ -3,6 +3,8 @@ post version 1.6.7 release
 ==========================
 * isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
+* datetime.strptime applies %z offsets in the requested calendar, so crossing
+  midnight on March 1 in the 360_day calendar can return February 30.
 
 version 1.6.7 release
 =====================
