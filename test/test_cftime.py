@@ -2336,6 +2336,15 @@ def test_num2date_valid_zero_reference_year(artificial_calendar):
     num2date(numeric_times, units=units, calendar=artificial_calendar)
 
 
+@pytest.mark.parametrize("decode", [num2date, cftime.num2pydate])
+def test_num2date_masked_scalar(decode):
+    units = "hours since 2000-01-01"
+    times = np.ma.array([0, 1], mask=[False, True])
+    assert decode(times[1], units) is np.ma.masked
+    assert decode(times[1:], units)[0] is np.ma.masked
+    assert decode(np.ma.array(1, mask=True), units) is np.ma.masked
+
+
 def test_num2date_masked_array(calendar):
     date_type = _EXPECTED_DATE_TYPES[calendar]
     expected = np.array([date_type(2000, 1, 1, 1, 0, 0, 0),

@@ -353,8 +353,9 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
 @cython.embedsignature(True)
 def num2pydate(times,units,calendar='standard'):
     """
-    Always returns python datetime.datetime
-    objects and raise an error if this is not possible.
+    Return Python datetime.datetime objects for unmasked values and
+    raise an error if this is not possible. A masked scalar returns
+    np.ma.masked.
 
     Same as
     num2date(times,units,calendar,only_use_cftime_datetimes=False,only_use_python_datetimes=True)
@@ -554,7 +555,8 @@ def num2date(
     UTC with no time-zone offset, even if the specified
     **units** contain a time-zone offset.
 
-    **times**: numeric time values.
+    **times**: numeric time values. A masked scalar returns np.ma.masked,
+    just like a masked element of an array.
 
     **units**: a string of the form **<time units> since <reference time>**
     describing the time units. **<time units>** can be days, hours, minutes,
@@ -646,6 +648,8 @@ def num2date(
 
     factor = UNIT_CONVERSION_FACTORS[unit]
     times = np.asanyarray(times)  # Allow list as input
+    if times.ndim == 0 and np.ma.is_masked(times):
+        return np.ma.masked
     # The near-second correction compensates for float64 precision loss.
     # Extended-precision inputs must retain genuine microseconds next to a second.
     rounding_correction = (times.dtype.kind != "f" or
