@@ -1434,6 +1434,23 @@ class DateTime(unittest.TestCase):
         self.assertEqual(date, deserialized)
         self.assertEqual(type(date), type(deserialized))
 
+    def test_pickle_calendar_state(self):
+        dates = [
+            DatetimeNoLeap(2001, 2, 3),
+            DatetimeNoLeap(2001, 2, 3, dayofwk=1, dayofyr=9),
+            DatetimeGregorian(2001, 2, 3, has_year_zero=True),
+            datetimex(2001, 2, 3, 4, 5, 6, 7, 1, 9, calendar=""),
+        ]
+        for date in dates:
+            with self.subTest(date=date):
+                restored = pickle.loads(pickle.dumps(date))
+                self.assertIs(type(restored), type(date))
+                self.assertEqual(restored.to_tuple(), date.to_tuple())
+                self.assertEqual(restored.calendar, date.calendar)
+                self.assertEqual(restored.has_year_zero, date.has_year_zero)
+                self.assertEqual(restored.dayofwk, date.dayofwk)
+                self.assertEqual(restored.dayofyr, date.dayofyr)
+
     def test_misc(self):
         "Miscellaneous tests."
         # make sure repr succeeds
