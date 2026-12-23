@@ -1,6 +1,9 @@
 
 post version 1.6.7 release
 ==========================
+* A reference time given as an hour without minutes, such as 'hours since 2000-01-01 12'
+  or '2000-01-01T12Z', or as a packed clock such as '0530', is no longer read as midnight;
+  UDUNITS accepts these forms.
 * isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 * datetime.strptime applies %z offsets in the requested calendar, so crossing
