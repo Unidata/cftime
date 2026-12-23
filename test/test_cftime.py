@@ -1595,6 +1595,29 @@ class issue57TestCase(unittest.TestCase):
                 ValueError, cftime._cftime.date2num, datetime(1900, 1, 1, 0), datestr, 'standard')
 
 
+@pytest.mark.parametrize('missing', [np.nan, np.float32('nan')])
+def test_datetime_arithmetic_with_nan(missing):
+    # Issue #145: subtract a reference date from dates with missing entries.
+    ref = Datetime360Day(2000, 2, 30)
+    delta = timedelta(hours=36)
+    dates = np.array([ref + delta, missing], dtype=object)
+    forward = dates - ref
+    backward = ref - dates
+    assert forward[0] == delta
+    assert backward[0] == -delta
+    assert np.isnan(forward[1]) and np.isnan(backward[1])
+    assert np.isnan(missing + ref) and np.isnan(ref + missing)
+
+
+@pytest.mark.parametrize('value', [1.0, np.inf, None])
+def test_datetime_arithmetic_rejects_non_dates(value):
+    ref = Datetime360Day(2000, 2, 30)
+    with pytest.raises(TypeError):
+        value - ref
+    with pytest.raises(TypeError):
+        ref + value
+
+
 _DATE_TYPES = [DatetimeNoLeap, DatetimeAllLeap, DatetimeJulian, Datetime360Day,
                DatetimeGregorian, DatetimeProlepticGregorian]
 
