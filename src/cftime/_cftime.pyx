@@ -1562,8 +1562,23 @@ The default format of the string produced by strftime is controlled by self.form
 
     def __reduce__(self):
         """special method that allows instance to be pickled"""
-        args, kwargs = self._getstate()
         date_type = type(self)
+        if date_type is datetime:
+            return date_type, (self.year, self.month, self.day, self.hour,
+                               self.minute, self.second, self.microsecond,
+                               self._dayofwk, self._dayofyr, self.calendar,
+                               self.has_year_zero)
+        # These classes supply their calendar and its usual year-zero convention.
+        if (DATE_TYPES.get(self.calendar) is date_type and self.year > 0
+                and self.has_year_zero == _year_zero_defaults(self.calendar)):
+            if (not (self.hour or self.minute or self.second or self.microsecond)
+                    and self._dayofwk == -1 and self._dayofyr == -1):
+                return date_type, (self.year, self.month, self.day)
+            return date_type, (self.year, self.month, self.day, self.hour,
+                               self.minute, self.second, self.microsecond,
+                               self._dayofwk, self._dayofyr)
+        # Preserve keyword arguments for subclasses and unusual year-zero conventions.
+        args, kwargs = self._getstate()
         return (_create_datetime, (date_type, args, kwargs))
 
     cdef _add_timedelta(self, other):
