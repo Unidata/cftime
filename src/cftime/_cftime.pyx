@@ -636,8 +636,6 @@ def num2date(
         # return python datetime if possible.
         use_python_datetime = True
 
-    basedate = to_calendar_specific_datetime(basedate, calendar, use_python_datetime, has_year_zero=has_year_zero)
-
     if unit not in UNIT_CONVERSION_FACTORS:
         raise ValueError("Unsupported time units provided, {!r}.".format(unit))
 
@@ -657,6 +655,19 @@ def num2date(
     scaled_times = scale_times(times, factor)
     scaled_times = cast_to_int(scaled_times,units=unit,
                                rounding_correction=rounding_correction)
+
+    if use_python_datetime and calendar in ['standard', 'gregorian']:
+        # python datetimes are proleptic gregorian, so they can't represent
+        # dates before the switch from the julian calendar on 1582-10-15.
+        gregorian_start = (datetime_python(1582, 10, 15) - basedate._to_real_datetime()) // \
+                          timedelta(microseconds=1)
+        if np.ma.filled(scaled_times < gregorian_start, False).any():
+            if only_use_python_datetimes:
+                raise ValueError('python datetime cannot represent dates before '
+                                 '1582-10-15 in the %s calendar' % calendar)
+            use_python_datetime = False
+
+    basedate = to_calendar_specific_datetime(basedate, calendar, use_python_datetime, has_year_zero=has_year_zero)
 
     if scaled_times.ndim == 0 or scaled_times.size == 0:
         return decode_date_from_scalar(scaled_times, basedate)
