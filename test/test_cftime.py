@@ -2304,6 +2304,32 @@ def test_num2date_python_datetimes_late_1582_basedate(standard_calendar, basedat
         assert result == expected
 
 
+@pytest.mark.parametrize("standard_calendar", ["gregorian", "standard"])
+def test_num2date_python_datetimes_before_gregorian_calendar(standard_calendar):
+    units = "days since 2000-01-01"
+    kwargs = dict(units=units, calendar=standard_calendar, only_use_cftime_datetimes=False)
+    first_day = date2num(datetimex(1582, 10, 15), units, calendar=standard_calendar)
+
+    # the first day of the gregorian calendar can still be a python datetime.
+    result = num2date(first_day, **kwargs)
+    assert type(result) is real_datetime
+    assert result == real_datetime(1582, 10, 15)
+    result = num2date(np.ma.array([first_day - 1, 0], mask=[True, False]), **kwargs)
+    assert type(result[1]) is real_datetime
+
+    # the day before is 1582-10-04, not 1582-10-14.
+    expected = DatetimeGregorian(1582, 10, 4)
+    result = num2date(first_day - 1, **kwargs)
+    assert type(result) is DatetimeGregorian
+    assert result == expected
+    result = num2date([first_day - 1, 0], **kwargs)
+    assert list(result) == [expected, DatetimeGregorian(2000, 1, 1)]
+    assert date2num(result[0], units, calendar=standard_calendar) == first_day - 1
+    for times in [first_day - 1, [first_day - 1, 0]]:
+        with pytest.raises(ValueError, match="1582-10-15"):
+            num2date(times, only_use_python_datetimes=True, **kwargs)
+
+
 @pytest.mark.parametrize("fraction,microsecond", [
     ("25", 250000),
     ("000249", 249),
