@@ -1634,8 +1634,15 @@ The default format of the string produced by strftime is controlled by self.form
         if calendar in _idealized_calendars or self.calendar in _idealized_calendars:
             raise ValueError('change_calendar only works for real-world calendars')
         # fixed frame of reference is days since -4713-1-1 in the Julian calendar with no year zero
-        return self.fromordinal(self.toordinal(fractional=True),
-                                calendar=calendar,has_year_zero=has_year_zero)
+        # convert the integer day only and copy the time of day, since a fractional day loses
+        # microseconds where long double is no wider than double (e.g. Windows, macOS arm64)
+        dt = self.fromordinal(self.toordinal(),
+                              calendar=calendar,has_year_zero=has_year_zero)
+        dt.hour = self.hour
+        dt.minute = self.minute
+        dt.second = self.second
+        dt.microsecond = self.microsecond
+        return dt
 
     def __add__(self, other):
         cdef datetime dt
