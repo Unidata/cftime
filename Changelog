@@ -5,6 +5,9 @@ post version 1.6.7 release
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 * datetime.strptime applies %z offsets in the requested calendar, so crossing
   midnight on March 1 in the 360_day calendar can return February 30.
+* change_calendar and comparisons between dates in different calendars no longer lose
+  microseconds on platforms where long double is the same as double (e.g. Windows and
+  macOS on arm64). Equal dates could compare as different there.
 
 version 1.6.7 release
 =====================
