@@ -1955,6 +1955,13 @@ def test_strptime():
     assert repr(d) == "cftime.datetime(-4712, 8, 24, 17, 57, 26, 0, calendar='julian', has_year_zero=False)"
     d = cftime.datetime.strptime("-4712", "%Y", calendar="julian")
     assert repr(d) == "cftime.datetime(-4712, 1, 1, 0, 0, 0, 0, calendar='julian', has_year_zero=False)"
+    # without a year, default to 1900 like the datetime.strptime path does
+    d = cftime.datetime.strptime("01-15", "%m-%d", calendar="360_day")
+    assert d.year == 1900
+    d = cftime.datetime.strptime("02-30", "%m-%d", calendar="360_day")
+    assert repr(d) == "cftime.datetime(1900, 2, 30, 0, 0, 0, 0, calendar='360_day', has_year_zero=True)"
+    with pytest.raises(ValueError):
+        cftime.datetime.strptime("02-29", "%m-%d", calendar="noleap")
     # should fail with KeyError
     try:
         d=cftime.datetime.strptime("2000-45-3", "%G-%V-%u", calendar="noleap")
