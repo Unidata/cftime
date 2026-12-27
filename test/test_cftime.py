@@ -2728,6 +2728,37 @@ class Test_tai:
             dt = DatetimeTAI(1957, 1, 9, 14, 18)
             print(repr(dt))
 
+    @pytest.mark.parametrize("date", [
+        (1958, 1, 1),
+        (1958, 1, 1, 23, 59, 59),
+        (2000, 2, 29, 6, 30),
+        (2025, 12, 31, 12),
+    ])
+    def test_ordinal_roundtrip(self, date):
+        dt = DatetimeTAI(*date)
+        # tai uses the same julian day numbers as proleptic_gregorian
+        expected = cftime.datetime(*date, calendar='proleptic_gregorian')
+        assert dt.toordinal() == expected.toordinal()
+
+        result = cftime.datetime.fromordinal(dt.toordinal(fractional=True), calendar='tai')
+        assert result == dt
+        assert result.calendar == 'tai'
+        assert result.has_year_zero is False
+
+    def test_fromordinal_before_1958(self):
+        with pytest.raises(ValueError, match="dates before 1958-01-01"):
+            cftime.datetime.fromordinal(2436204, calendar='tai')
+
+    @pytest.mark.parametrize("calendar", ['standard', 'proleptic_gregorian', 'julian'])
+    def test_change_calendar(self, calendar):
+        dt = DatetimeTAI(2025, 1, 9, 14, 18)
+        other = dt.change_calendar(calendar)
+        result = other.change_calendar('tai')
+        assert result.calendar == 'tai'
+        assert result.to_tuple() == (2025, 1, 9, 14, 18, 0, 0)
+        assert dt == other
+        assert dt < other + timedelta(days=1)
+
 
 def test_dayofyr_daysinmonth_across_gregorian_transition():
     # the standard calendar goes from 1582-10-04 to 1582-10-15, so 1582 has 355 days

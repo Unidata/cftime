@@ -1586,11 +1586,15 @@ The default format of the string produced by strftime is controlled by self.form
                units = 'days since -4712-1-1-12'
             else:
                units = 'days since -4713-1-1-12'
-        elif calendar == 'proleptic_gregorian' or calendar == 'tai':
+        elif calendar == 'proleptic_gregorian':
             if has_year_zero:
                 units = 'days since -4713-11-24-12'
             else:
                 units = 'days since -4714-11-24-12'
+        elif calendar == 'tai':
+            # the reference date cannot be before 1958-01-01 (julian day 2436205)
+            units = 'days since 1958-1-1 12:00'
+            jday = np.asanyarray(jday) - 2436205
         else:
             units = 'days since 0-1-1-12'
         # suppress warning about invalid CF date (year <= 0)
