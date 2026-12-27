@@ -1339,8 +1339,7 @@ The default format of the string produced by strftime is controlled by self.form
         """
         # if possible use python's datetime.strptime to get a python datetime instance
         # (works for dates in proleptic_gregorian calendar)
-        fd = [d[0] for d in format.split('%') if d] # extract format descriptors
-        # calendar specific format descriptors that won't work will all calendars
+        # Calendar-specific directives that don't work with all calendars.
         special_fd = ['a', 'A', 'w', 'j', 'U', 'W', 'G', 'u', 'V']
         try:
             pydatetime = datetime_python.strptime(datestring, format)
@@ -1349,7 +1348,9 @@ The default format of the string produced by strftime is controlled by self.form
             (calendar in ['gregorian','standard'] and (pydatetime.year > 1582 or \
              (pydatetime.year == 1582 and pydatetime.month > 10) or \
              (pydatetime.year == 1582 and pydatetime.month == 10 and pydatetime.day > 15)))
-            if not compatible_date and any(x in special_fd for x in fd):
+            # Match complete directives so %%j is literal but %%%j still uses %j.
+            if not compatible_date and any(
+                    d[-1] in special_fd for d in _strftime_directives.findall(format)):
                 msg='one of the supplied format directives may not be consistent with the chosen calendar'
                 raise KeyError(msg)
             # Crossing midnight must follow the requested calendar's month lengths.

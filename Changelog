@@ -1,6 +1,8 @@
 
 post version 1.6.7 release
 ==========================
+* datetime.strptime no longer mistakes literal text such as 'as of' or an
+  escaped directive such as '%%j' for a calendar-specific directive.
 * isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 * datetime.strptime applies %z offsets in the requested calendar, so crossing
