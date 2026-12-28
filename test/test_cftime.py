@@ -1567,6 +1567,30 @@ class issue17TestCase(unittest.TestCase):
         d = num2date(0, units="seconds since 1992-10-8 15:15:42.5 -6:00", calendar="standard")
         assert_equal(d, real_datetime(1992, 10, 8, 21, 15, 42, 500000))
 
+    def test_parse_date_clock_without_colons(self):
+        "Test the clock forms without colons that UDUNITS accepts"
+        # an hour alone, after a space or "T"
+        for datestr in ("2000-01-01 12", "2000-01-01T12", "2000-01-01 12 UTC", "2000-01-01 12Z"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 6"), (2000, 1, 1, 6, 0, 0, 0, 0))
+        # followed by a time zone
+        for datestr in ("2000-01-01 12 -6", "2000-01-01 12-6", "2000-01-01T12-06:00"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, -360.0))
+        assert_equal(_parse_date("2000-01-01 12 +0530"), (2000, 1, 1, 12, 0, 0, 0, 330.0))
+        # packed hours and minutes, or hours, minutes and seconds
+        assert_equal(_parse_date("2000-01-01 0530"), (2000, 1, 1, 5, 30, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01T1200Z"), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 123045"), (2000, 1, 1, 12, 30, 45, 0, 0))
+        # a time zone without a clock is unchanged
+        for datestr in ("2000-01-01 -6", "2000-01-01+6", "2000-01-01Z"):
+            assert_equal(_parse_date(datestr)[3:7], (0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 -6")[7], -360.0)
+        # the hour sets the reference time
+        for calendar in ("standard", "noleap", "360_day"):
+            d = num2date(1, units="hours since 2000-01-01 12", calendar=calendar)
+            assert_equal((d.hour, d.minute), (13, 0))
+            assert_equal(date2num(d, "hours since 2000-01-01 12 -6", calendar=calendar), -5)
+
     def test_parse_date_requires_month_and_day(self):
         for datestr in ("2017", "2017-05", "0347-01"):
             with self.assertRaisesRegex(ValueError, "month and day are required"):

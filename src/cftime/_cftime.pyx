@@ -44,8 +44,11 @@ cdef int[13] _cumdayspermonth_leap = [0, 31, 60, 91, 121, 152, 182, 213, 244, 27
 # Adapted from http://delete.me.uk/2005/03/iso8601.html
 # Note: This regex ensures that all ISO8601 timezone formats are accepted - but, due to legacy support for other timestrings, not all incorrect formats can be rejected.
 #       For example, the TZ spec "+01:0" will still work even though the minutes value is only one character long.
+# UDUNITS also accepts a clock without colons after a space or "T": an hour alone ("2000-01-01 12"),
+# or packed hours and minutes ("1200") or hours, minutes and seconds ("120000"); see the clock group.
 ISO8601_REGEX = re.compile(r"(?P<year>[+-]?[0-9]+)(-(?P<month>[0-9]{1,2})(-(?P<day>[0-9]{1,2})"
-                           r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?)?"
+                           r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?"
+                           r"|[ T](?P<clock>[0-9]{6}|[0-9]{4}|[0-9]{1,2})(?![0-9:.]))?"
                            r"((?P<separator2>.?)(?P<timezone>Z|([-+]([0-9]{1,2}:[0-9]{2}|[0-9]{1,4}))))?)?)?)?"
                            )
 # CF (section 4.4) and UDUNITS allow the offset as "-6:00", or without a colon
@@ -817,6 +820,14 @@ cpdef _parse_date(datestring):
             "Unable to parse date string %r, a year, month and day are "
             "required (e.g. '2000-01-01')" % datestring)
     tzoffset_mins = _parse_timezone(groups["timezone"])
+    clock = groups["clock"]
+    if clock is not None:
+        # an hour alone, or packed hours and minutes, or hours, minutes and seconds
+        groups["hour"] = clock[:2]
+        if len(clock) >= 4:
+            groups["minute"] = clock[2:4]
+        if len(clock) == 6:
+            groups["second"] = clock[4:]
     if groups["hour"] is None:
         groups["hour"] = 0
     if groups["minute"] is None:
