@@ -1,6 +1,11 @@
 
 post version 1.6.7 release
 ==========================
+* A reference time given as an hour without minutes, such as 'hours since 2000-01-01 12'
+  or '2000-01-01T12Z', or as a packed clock such as '0530', is no longer read as midnight;
+  UDUNITS accepts these forms.
+* propagate floating-point NaNs in datetime addition and subtraction so that
+  missing dates in object arrays leave other entries unaffected (issue #145).
 * isoformat(timespec='milliseconds') no longer prints a four-digit fraction such as
   '.1000' for a datetime without a calendar when the microseconds round up to 1000.
 * datetime.strptime applies %z offsets in the requested calendar, so crossing
@@ -8,6 +13,9 @@ post version 1.6.7 release
 * datetime.strptime defaults the year to 1900 when the format has none, as
   datetime.strptime does, instead of raising UnboundLocalError for dates such
   as '02-30' in the 360_day calendar.
+* num2date with only_use_cftime_datetimes=False returns cftime datetimes for standard
+  calendar dates before 1582-10-15, instead of python datetimes with the wrong date.
+  An error is raised if only_use_python_datetimes=True.
 
 version 1.6.7 release
 =====================
