@@ -2002,6 +2002,16 @@ def test_strptime():
     assert repr(d) == "cftime.datetime(-4712, 8, 24, 17, 57, 26, 0, calendar='julian', has_year_zero=False)"
     d = cftime.datetime.strptime("-4712", "%Y", calendar="julian")
     assert repr(d) == "cftime.datetime(-4712, 1, 1, 0, 0, 0, 0, calendar='julian', has_year_zero=False)"
+    # without a year, default to 1900 like the datetime.strptime path does
+    # (Python 3.13+ warns about year-less %d, python/cpython#70647)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        d = cftime.datetime.strptime("01-15", "%m-%d", calendar="360_day")
+        assert d.year == 1900
+        d = cftime.datetime.strptime("02-30", "%m-%d", calendar="360_day")
+        assert repr(d) == "cftime.datetime(1900, 2, 30, 0, 0, 0, 0, calendar='360_day', has_year_zero=True)"
+        with pytest.raises(ValueError):
+            cftime.datetime.strptime("02-29", "%m-%d", calendar="noleap")
     # should fail with KeyError
     try:
         d=cftime.datetime.strptime("2000-45-3", "%G-%V-%u", calendar="noleap")
@@ -2407,6 +2417,15 @@ def test_num2date_valid_zero_reference_year(artificial_calendar):
     units = "days since 0000-01-01"
     numeric_times = np.array([1, 2, 3, 4])
     num2date(numeric_times, units=units, calendar=artificial_calendar)
+
+
+@pytest.mark.parametrize("decode", [num2date, cftime.num2pydate])
+def test_num2date_masked_scalar(decode):
+    units = "hours since 2000-01-01"
+    times = np.ma.array([0, 1], mask=[False, True])
+    assert decode(times[1], units) is np.ma.masked
+    assert decode(times[1:], units)[0] is np.ma.masked
+    assert decode(np.ma.array(1, mask=True), units) is np.ma.masked
 
 
 def test_num2date_masked_array(calendar):
@@ -2849,6 +2868,28 @@ def test_dayofyr_daysinmonth_across_gregorian_transition():
     for calendar in ['proleptic_gregorian', 'julian']:
         assert cftime.datetime(1582, 12, 31, calendar=calendar).dayofyr == 365
         assert cftime.datetime(1582, 10, 1, calendar=calendar).daysinmonth == 31
+
+
+@pytest.mark.parametrize('calendar', ['standard', 'julian', 'proleptic_gregorian'])
+@pytest.mark.parametrize('date', [
+    (2000, 1, 1, 1, 1),
+    (2000, 1, 1, 23, 59, 59, 999999),
+    (1582, 10, 15, 0, 0, 0, 1),
+    (1264, 11, 6, 5, 32, 14),
+    (-4, 3, 1, 23, 59, 59, 999999),
+])
+def test_change_calendar_keeps_time_of_day(date, calendar):
+    # the time of day used to pass through a fractional Julian day, which is only
+    # accurate to about 40 microseconds where long double is the same as double
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', category=cftime.CFWarning)
+        d = cftime.datetime(*date, calendar='proleptic_gregorian')
+    converted = d.change_calendar(calendar)
+    assert converted.calendar == calendar
+    assert converted.toordinal() == d.toordinal()
+    assert converted.to_tuple()[3:] == d.to_tuple()[3:]
+    assert converted == d
+    assert d == converted
 
 
 if __name__ == '__main__':
