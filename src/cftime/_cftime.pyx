@@ -44,8 +44,11 @@ cdef int[13] _cumdayspermonth_leap = [0, 31, 60, 91, 121, 152, 182, 213, 244, 27
 # Adapted from http://delete.me.uk/2005/03/iso8601.html
 # Note: This regex ensures that all ISO8601 timezone formats are accepted - but, due to legacy support for other timestrings, not all incorrect formats can be rejected.
 #       For example, the TZ spec "+01:0" will still work even though the minutes value is only one character long.
+# UDUNITS also accepts a clock without colons after a space or "T": an hour alone ("2000-01-01 12"),
+# or packed hours and minutes ("1200") or hours, minutes and seconds ("120000"); see the clock group.
 ISO8601_REGEX = re.compile(r"(?P<year>[+-]?[0-9]+)(-(?P<month>[0-9]{1,2})(-(?P<day>[0-9]{1,2})"
-                           r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?)?"
+                           r"(((?P<separator1>.)(?P<hour>[0-9]{1,2}):(?P<minute>[0-9]{1,2})(:(?P<second>[0-9]{1,2})(\.(?P<fraction>[0-9]+))?)?"
+                           r"|[ T](?P<clock>[0-9]{6}|[0-9]{4}|[0-9]{1,2})(?![0-9:.]))?"
                            r"((?P<separator2>.?)(?P<timezone>Z|([-+]([0-9]{1,2}:[0-9]{2}|[0-9]{1,4}))))?)?)?)?"
                            )
 # CF (section 4.4) and UDUNITS allow the offset as "-6:00", or without a colon
@@ -636,8 +639,6 @@ def num2date(
         # return python datetime if possible.
         use_python_datetime = True
 
-    basedate = to_calendar_specific_datetime(basedate, calendar, use_python_datetime, has_year_zero=has_year_zero)
-
     if unit not in UNIT_CONVERSION_FACTORS:
         raise ValueError("Unsupported time units provided, {!r}.".format(unit))
 
@@ -657,6 +658,19 @@ def num2date(
     scaled_times = scale_times(times, factor)
     scaled_times = cast_to_int(scaled_times,units=unit,
                                rounding_correction=rounding_correction)
+
+    if use_python_datetime and calendar in ['standard', 'gregorian']:
+        # python datetimes are proleptic gregorian, so they can't represent
+        # dates before the switch from the julian calendar on 1582-10-15.
+        gregorian_start = (datetime_python(1582, 10, 15) - basedate._to_real_datetime()) // \
+                          timedelta(microseconds=1)
+        if np.ma.filled(scaled_times < gregorian_start, False).any():
+            if only_use_python_datetimes:
+                raise ValueError('python datetime cannot represent dates before '
+                                 '1582-10-15 in the %s calendar' % calendar)
+            use_python_datetime = False
+
+    basedate = to_calendar_specific_datetime(basedate, calendar, use_python_datetime, has_year_zero=has_year_zero)
 
     if scaled_times.ndim == 0 or scaled_times.size == 0:
         return decode_date_from_scalar(scaled_times, basedate)
@@ -817,6 +831,14 @@ cpdef _parse_date(datestring):
             "Unable to parse date string %r, a year, month and day are "
             "required (e.g. '2000-01-01')" % datestring)
     tzoffset_mins = _parse_timezone(groups["timezone"])
+    clock = groups["clock"]
+    if clock is not None:
+        # an hour alone, or packed hours and minutes, or hours, minutes and seconds
+        groups["hour"] = clock[:2]
+        if len(clock) >= 4:
+            groups["minute"] = clock[2:4]
+        if len(clock) == 6:
+            groups["second"] = clock[4:]
     if groups["hour"] is None:
         groups["hour"] = 0
     if groups["minute"] is None:
@@ -1108,6 +1130,12 @@ def _create_datetime(date_type, args, kwargs): return date_type(*args, **kwargs)
 cfwarnmsg="this date/calendar/year zero convention is not supported by CF"
 class CFWarning(UserWarning):
     pass
+
+cdef _missing_or_not_implemented(value):
+    # Object arrays can mix cftime dates with floating NaNs for missing dates.
+    if isinstance(value, (float, np.floating)) and np.isnan(value):
+        return value
+    return NotImplemented
 
 @cython.embedsignature(True)
 cdef class datetime(object):
@@ -1655,7 +1683,7 @@ The default format of the string produced by strftime is controlled by self.form
             has_year_zero = other.has_year_zero
             delta = self
         else:
-            return NotImplemented
+            return _missing_or_not_implemented(other if isinstance(self, datetime) else self)
         # return calendar-specific subclasses for backward compatibility,
         # even though after 1.3.0 this is no longer necessary.
         if calendar == '360_day':
@@ -1746,7 +1774,7 @@ datetime object."""
                 else:
                     return NotImplemented
             else:
-                return NotImplemented
+                return _missing_or_not_implemented(other)
         else:
             if isinstance(self, datetime_python):
                 # real_datetime - datetime
@@ -1759,7 +1787,7 @@ datetime object."""
                     raise TypeError(msg)
                 return self - other._to_real_datetime()
             else:
-                return NotImplemented
+                return _missing_or_not_implemented(self)
 
 _illegal_s = re.compile(r"((^|[^%])(%%)*%s)")
 
