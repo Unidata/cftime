@@ -2717,5 +2717,37 @@ def test_dayofyr_daysinmonth_across_gregorian_transition():
         assert cftime.datetime(1582, 10, 1, calendar=calendar).daysinmonth == 31
 
 
+@pytest.mark.parametrize("date_type", [
+    DatetimeNoLeap,
+    DatetimeAllLeap,
+    Datetime360Day,
+    DatetimeJulian,
+    DatetimeGregorian,
+    DatetimeProlepticGregorian,
+])
+def test_fromordinal_uses_the_class_calendar(date_type):
+    d = date_type(2000, 1, 1, 12)
+    jday = d.toordinal()
+    back = date_type.fromordinal(jday)
+    assert back == d
+    assert back.calendar == d.calendar
+    # the base class keeps the documented 'standard' default
+    assert cftime.datetime.fromordinal(jday).calendar == "standard"
+
+
+def test_fromordinal_fractional_keeps_the_class_calendar():
+    d = DatetimeNoLeap(2000, 1, 1, 12, 34, 56)
+    back = DatetimeNoLeap.fromordinal(d.toordinal(fractional=True))
+    assert back.calendar == "noleap"
+    assert (back.year, back.month, back.day) == (2000, 1, 1)
+
+
+def test_fromordinal_noleap_ordinal_of_2000():
+    # 730000 is the ordinal of 2000-01-01 in the noleap calendar
+    d = DatetimeNoLeap.fromordinal(730000)
+    assert (d.year, d.month, d.day) == (2000, 1, 1)
+    assert d.calendar == "noleap"
+
+
 if __name__ == '__main__':
     unittest.main()
