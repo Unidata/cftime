@@ -1567,6 +1567,30 @@ class issue17TestCase(unittest.TestCase):
         d = num2date(0, units="seconds since 1992-10-8 15:15:42.5 -6:00", calendar="standard")
         assert_equal(d, real_datetime(1992, 10, 8, 21, 15, 42, 500000))
 
+    def test_parse_date_clock_without_colons(self):
+        "Test the clock forms without colons that UDUNITS accepts"
+        # an hour alone, after a space or "T"
+        for datestr in ("2000-01-01 12", "2000-01-01T12", "2000-01-01 12 UTC", "2000-01-01 12Z"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 6"), (2000, 1, 1, 6, 0, 0, 0, 0))
+        # followed by a time zone
+        for datestr in ("2000-01-01 12 -6", "2000-01-01 12-6", "2000-01-01T12-06:00"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, -360.0))
+        assert_equal(_parse_date("2000-01-01 12 +0530"), (2000, 1, 1, 12, 0, 0, 0, 330.0))
+        # packed hours and minutes, or hours, minutes and seconds
+        assert_equal(_parse_date("2000-01-01 0530"), (2000, 1, 1, 5, 30, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01T1200Z"), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 123045"), (2000, 1, 1, 12, 30, 45, 0, 0))
+        # a time zone without a clock is unchanged
+        for datestr in ("2000-01-01 -6", "2000-01-01+6", "2000-01-01Z"):
+            assert_equal(_parse_date(datestr)[3:7], (0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 -6")[7], -360.0)
+        # the hour sets the reference time
+        for calendar in ("standard", "noleap", "360_day"):
+            d = num2date(1, units="hours since 2000-01-01 12", calendar=calendar)
+            assert_equal((d.hour, d.minute), (13, 0))
+            assert_equal(date2num(d, "hours since 2000-01-01 12 -6", calendar=calendar), -5)
+
     def test_parse_date_requires_month_and_day(self):
         for datestr in ("2017", "2017-05", "0347-01"):
             with self.assertRaisesRegex(ValueError, "month and day are required"):
@@ -1593,6 +1617,29 @@ class issue57TestCase(unittest.TestCase):
 
             self.assertRaises(
                 ValueError, cftime._cftime.date2num, datetime(1900, 1, 1, 0), datestr, 'standard')
+
+
+@pytest.mark.parametrize('missing', [np.nan, np.float32('nan')])
+def test_datetime_arithmetic_with_nan(missing):
+    # Issue #145: subtract a reference date from dates with missing entries.
+    ref = Datetime360Day(2000, 2, 30)
+    delta = timedelta(hours=36)
+    dates = np.array([ref + delta, missing], dtype=object)
+    forward = dates - ref
+    backward = ref - dates
+    assert forward[0] == delta
+    assert backward[0] == -delta
+    assert np.isnan(forward[1]) and np.isnan(backward[1])
+    assert np.isnan(missing + ref) and np.isnan(ref + missing)
+
+
+@pytest.mark.parametrize('value', [1.0, np.inf, None])
+def test_datetime_arithmetic_rejects_non_dates(value):
+    ref = Datetime360Day(2000, 2, 30)
+    with pytest.raises(TypeError):
+        value - ref
+    with pytest.raises(TypeError):
+        ref + value
 
 
 _DATE_TYPES = [DatetimeNoLeap, DatetimeAllLeap, DatetimeJulian, Datetime360Day,
@@ -2302,6 +2349,32 @@ def test_num2date_python_datetimes_late_1582_basedate(standard_calendar, basedat
         )
         assert type(result) is real_datetime
         assert result == expected
+
+
+@pytest.mark.parametrize("standard_calendar", ["gregorian", "standard"])
+def test_num2date_python_datetimes_before_gregorian_calendar(standard_calendar):
+    units = "days since 2000-01-01"
+    kwargs = dict(units=units, calendar=standard_calendar, only_use_cftime_datetimes=False)
+    first_day = date2num(datetimex(1582, 10, 15), units, calendar=standard_calendar)
+
+    # the first day of the gregorian calendar can still be a python datetime.
+    result = num2date(first_day, **kwargs)
+    assert type(result) is real_datetime
+    assert result == real_datetime(1582, 10, 15)
+    result = num2date(np.ma.array([first_day - 1, 0], mask=[True, False]), **kwargs)
+    assert type(result[1]) is real_datetime
+
+    # the day before is 1582-10-04, not 1582-10-14.
+    expected = DatetimeGregorian(1582, 10, 4)
+    result = num2date(first_day - 1, **kwargs)
+    assert type(result) is DatetimeGregorian
+    assert result == expected
+    result = num2date([first_day - 1, 0], **kwargs)
+    assert list(result) == [expected, DatetimeGregorian(2000, 1, 1)]
+    assert date2num(result[0], units, calendar=standard_calendar) == first_day - 1
+    for times in [first_day - 1, [first_day - 1, 0]]:
+        with pytest.raises(ValueError, match="1582-10-15"):
+            num2date(times, only_use_python_datetimes=True, **kwargs)
 
 
 @pytest.mark.parametrize("fraction,microsecond", [
