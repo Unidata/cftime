@@ -18,6 +18,11 @@ COMPILER_DIRECTIVES = {
     # directive was added in Cython version 0.29.20.
     "c_api_binop_methods": True
 }
+if sysconfig.get_config_var("Py_GIL_DISABLED"):
+    # Declare that the extension module can run without the GIL, so importing it
+    # doesn't enable the GIL on free-threaded builds (needs Cython >= 3.1, which
+    # free-threaded builds require anyway).
+    COMPILER_DIRECTIVES["freethreading_compatible"] = True
 COVERAGE_COMPILER_DIRECTIVES = {
     "linetrace": True,
     "warn.maybe_uninitialized": False,

@@ -132,6 +132,8 @@ def _strptime(data_string, format):
         raise ValueError("unconverted data remains: %s" %
                           data_string[found.end():])
 
+    # default year as in datetime.strptime
+    year = 1900
     month = day = 1
     hour = minute = second = fraction = 0
     found_dict = found.groupdict()

@@ -11,6 +11,9 @@ Time-handling functionality from netcdf4-python
 ## News
 For details on the latest updates, see the [Changelog](https://github.com/Unidata/cftime/blob/master/Changelog).
 
+12/18/2026:  Version 1.6.7 release. Accuracy improvements, bug fixes and PEP 561 type stubs 
+to enable IDE autocompletion and static type checking.
+
 10/15/2026:  Version 1.6.6.1 release. Includes free-threaded wheels.
 
 9/15/2026:  Version 1.6.6 release. Limited API compliant wheels (should work with python 3.15). New cftime calendar "tai".

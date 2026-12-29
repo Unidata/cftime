@@ -1567,6 +1567,30 @@ class issue17TestCase(unittest.TestCase):
         d = num2date(0, units="seconds since 1992-10-8 15:15:42.5 -6:00", calendar="standard")
         assert_equal(d, real_datetime(1992, 10, 8, 21, 15, 42, 500000))
 
+    def test_parse_date_clock_without_colons(self):
+        "Test the clock forms without colons that UDUNITS accepts"
+        # an hour alone, after a space or "T"
+        for datestr in ("2000-01-01 12", "2000-01-01T12", "2000-01-01 12 UTC", "2000-01-01 12Z"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 6"), (2000, 1, 1, 6, 0, 0, 0, 0))
+        # followed by a time zone
+        for datestr in ("2000-01-01 12 -6", "2000-01-01 12-6", "2000-01-01T12-06:00"):
+            assert_equal(_parse_date(datestr), (2000, 1, 1, 12, 0, 0, 0, -360.0))
+        assert_equal(_parse_date("2000-01-01 12 +0530"), (2000, 1, 1, 12, 0, 0, 0, 330.0))
+        # packed hours and minutes, or hours, minutes and seconds
+        assert_equal(_parse_date("2000-01-01 0530"), (2000, 1, 1, 5, 30, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01T1200Z"), (2000, 1, 1, 12, 0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 123045"), (2000, 1, 1, 12, 30, 45, 0, 0))
+        # a time zone without a clock is unchanged
+        for datestr in ("2000-01-01 -6", "2000-01-01+6", "2000-01-01Z"):
+            assert_equal(_parse_date(datestr)[3:7], (0, 0, 0, 0))
+        assert_equal(_parse_date("2000-01-01 -6")[7], -360.0)
+        # the hour sets the reference time
+        for calendar in ("standard", "noleap", "360_day"):
+            d = num2date(1, units="hours since 2000-01-01 12", calendar=calendar)
+            assert_equal((d.hour, d.minute), (13, 0))
+            assert_equal(date2num(d, "hours since 2000-01-01 12 -6", calendar=calendar), -5)
+
     def test_parse_date_requires_month_and_day(self):
         for datestr in ("2017", "2017-05", "0347-01"):
             with self.assertRaisesRegex(ValueError, "month and day are required"):
@@ -1593,6 +1617,29 @@ class issue57TestCase(unittest.TestCase):
 
             self.assertRaises(
                 ValueError, cftime._cftime.date2num, datetime(1900, 1, 1, 0), datestr, 'standard')
+
+
+@pytest.mark.parametrize('missing', [np.nan, np.float32('nan')])
+def test_datetime_arithmetic_with_nan(missing):
+    # Issue #145: subtract a reference date from dates with missing entries.
+    ref = Datetime360Day(2000, 2, 30)
+    delta = timedelta(hours=36)
+    dates = np.array([ref + delta, missing], dtype=object)
+    forward = dates - ref
+    backward = ref - dates
+    assert forward[0] == delta
+    assert backward[0] == -delta
+    assert np.isnan(forward[1]) and np.isnan(backward[1])
+    assert np.isnan(missing + ref) and np.isnan(ref + missing)
+
+
+@pytest.mark.parametrize('value', [1.0, np.inf, None])
+def test_datetime_arithmetic_rejects_non_dates(value):
+    ref = Datetime360Day(2000, 2, 30)
+    with pytest.raises(TypeError):
+        value - ref
+    with pytest.raises(TypeError):
+        ref + value
 
 
 _DATE_TYPES = [DatetimeNoLeap, DatetimeAllLeap, DatetimeJulian, Datetime360Day,
@@ -1955,6 +2002,16 @@ def test_strptime():
     assert repr(d) == "cftime.datetime(-4712, 8, 24, 17, 57, 26, 0, calendar='julian', has_year_zero=False)"
     d = cftime.datetime.strptime("-4712", "%Y", calendar="julian")
     assert repr(d) == "cftime.datetime(-4712, 1, 1, 0, 0, 0, 0, calendar='julian', has_year_zero=False)"
+    # without a year, default to 1900 like the datetime.strptime path does
+    # (Python 3.13+ warns about year-less %d, python/cpython#70647)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        d = cftime.datetime.strptime("01-15", "%m-%d", calendar="360_day")
+        assert d.year == 1900
+        d = cftime.datetime.strptime("02-30", "%m-%d", calendar="360_day")
+        assert repr(d) == "cftime.datetime(1900, 2, 30, 0, 0, 0, 0, calendar='360_day', has_year_zero=True)"
+        with pytest.raises(ValueError):
+            cftime.datetime.strptime("02-29", "%m-%d", calendar="noleap")
     # should fail with KeyError
     try:
         d=cftime.datetime.strptime("2000-45-3", "%G-%V-%u", calendar="noleap")
@@ -1962,6 +2019,40 @@ def test_strptime():
         pass
     else:
         raise AssertionError
+
+
+@pytest.mark.parametrize("calendar", ["360_day", "noleap"])
+@pytest.mark.parametrize("datestring, fmt", [
+    ("as of 2001-03-01", "as of %Y-%m-%d"),
+    ("2001-03-01 %j", "%Y-%m-%d %%j"),
+])
+def test_strptime_literals(calendar, datestring, fmt):
+    result = cftime.datetime.strptime(datestring, fmt, calendar=calendar)
+    assert result == cftime.datetime(2001, 3, 1, calendar=calendar)
+
+
+@pytest.mark.parametrize("datestring, fmt", [
+    ("2001-060", "%Y-%j"),
+    ("2001-%060", "%Y-%%%j"),
+])
+def test_strptime_day_of_year(datestring, fmt):
+    with pytest.raises(KeyError, match="chosen calendar"):
+        cftime.datetime.strptime(datestring, fmt, calendar="360_day")
+    assert cftime.datetime.strptime(datestring, fmt) == cftime.datetime(2001, 3, 1)
+
+
+@pytest.mark.parametrize("calendar, datestring, expected", [
+    ("360_day", "2001-03-01 00:15 +0100", (2001, 2, 30, 23, 15)),
+    ("360_day", "2001-01-30 23:15 -0130", (2001, 2, 1, 0, 45)),
+    ("noleap", "2020-03-01 00:15 +0100", (2020, 2, 28, 23, 15)),
+    ("julian", "1900-03-01 00:15 +0100", (1900, 2, 29, 23, 15)),
+    ("standard", "1582-10-15 00:15 +0100", (1582, 10, 4, 23, 15)),
+    (None, "2001-03-01 00:15 +0100", (2001, 2, 28, 23, 15)),
+])
+def test_strptime_timezone_calendar(calendar, datestring, expected):
+    result = cftime.datetime.strptime(datestring, "%Y-%m-%d %H:%M %z", calendar=calendar)
+    assert type(result) is cftime.datetime
+    assert result.to_tuple() == expected + (0, 0)
 
 
 def test_string_isoformat():
@@ -1990,6 +2081,22 @@ def test_string_isoformat():
 ])
 def test_isoformat_millisecond_carry(calendar, sep, date_args, expected):
     date = datetimex(*date_args, calendar=calendar)
+    assert date.isoformat(sep, timespec='milliseconds') == expected.replace('T', sep)
+    assert date.to_tuple() == date_args
+
+
+@pytest.mark.parametrize('sep', ['T', ' '])
+@pytest.mark.parametrize('date_args, expected', [
+    ((2026, 1, 1, 0, 0, 0, 999499), '2026-01-01T00:00:00.999'),
+    ((2026, 1, 1, 0, 0, 0, 999500), '2026-01-01T00:00:01.000'),
+    ((2026, 1, 1, 0, 0, 59, 999999), '2026-01-01T00:01:00.000'),
+    ((2026, 1, 1, 0, 59, 59, 999999), '2026-01-01T01:00:00.000'),
+    ((2026, 1, 1, 22, 59, 59, 999999), '2026-01-01T23:00:00.000'),
+    # the next day depends on the calendar, so this one is truncated
+    ((2026, 1, 31, 23, 59, 59, 999999), '2026-01-31T23:59:59.999'),
+])
+def test_isoformat_millisecond_carry_without_calendar(sep, date_args, expected):
+    date = datetimex(*date_args, calendar='')
     assert date.isoformat(sep, timespec='milliseconds') == expected.replace('T', sep)
     assert date.to_tuple() == date_args
 
@@ -2274,6 +2381,32 @@ def test_num2date_python_datetimes_late_1582_basedate(standard_calendar, basedat
         assert result == expected
 
 
+@pytest.mark.parametrize("standard_calendar", ["gregorian", "standard"])
+def test_num2date_python_datetimes_before_gregorian_calendar(standard_calendar):
+    units = "days since 2000-01-01"
+    kwargs = dict(units=units, calendar=standard_calendar, only_use_cftime_datetimes=False)
+    first_day = date2num(datetimex(1582, 10, 15), units, calendar=standard_calendar)
+
+    # the first day of the gregorian calendar can still be a python datetime.
+    result = num2date(first_day, **kwargs)
+    assert type(result) is real_datetime
+    assert result == real_datetime(1582, 10, 15)
+    result = num2date(np.ma.array([first_day - 1, 0], mask=[True, False]), **kwargs)
+    assert type(result[1]) is real_datetime
+
+    # the day before is 1582-10-04, not 1582-10-14.
+    expected = DatetimeGregorian(1582, 10, 4)
+    result = num2date(first_day - 1, **kwargs)
+    assert type(result) is DatetimeGregorian
+    assert result == expected
+    result = num2date([first_day - 1, 0], **kwargs)
+    assert list(result) == [expected, DatetimeGregorian(2000, 1, 1)]
+    assert date2num(result[0], units, calendar=standard_calendar) == first_day - 1
+    for times in [first_day - 1, [first_day - 1, 0]]:
+        with pytest.raises(ValueError, match="1582-10-15"):
+            num2date(times, only_use_python_datetimes=True, **kwargs)
+
+
 @pytest.mark.parametrize("fraction,microsecond", [
     ("25", 250000),
     ("000249", 249),
@@ -2304,6 +2437,15 @@ def test_num2date_valid_zero_reference_year(artificial_calendar):
     units = "days since 0000-01-01"
     numeric_times = np.array([1, 2, 3, 4])
     num2date(numeric_times, units=units, calendar=artificial_calendar)
+
+
+@pytest.mark.parametrize("decode", [num2date, cftime.num2pydate])
+def test_num2date_masked_scalar(decode):
+    units = "hours since 2000-01-01"
+    times = np.ma.array([0, 1], mask=[False, True])
+    assert decode(times[1], units) is np.ma.masked
+    assert decode(times[1:], units)[0] is np.ma.masked
+    assert decode(np.ma.array(1, mask=True), units) is np.ma.masked
 
 
 def test_num2date_masked_array(calendar):
@@ -2698,6 +2840,37 @@ class Test_tai:
             dt = DatetimeTAI(1957, 1, 9, 14, 18)
             print(repr(dt))
 
+    @pytest.mark.parametrize("date", [
+        (1958, 1, 1),
+        (1958, 1, 1, 23, 59, 59),
+        (2000, 2, 29, 6, 30),
+        (2025, 12, 31, 12),
+    ])
+    def test_ordinal_roundtrip(self, date):
+        dt = DatetimeTAI(*date)
+        # tai uses the same julian day numbers as proleptic_gregorian
+        expected = cftime.datetime(*date, calendar='proleptic_gregorian')
+        assert dt.toordinal() == expected.toordinal()
+
+        result = cftime.datetime.fromordinal(dt.toordinal(fractional=True), calendar='tai')
+        assert result == dt
+        assert result.calendar == 'tai'
+        assert result.has_year_zero is False
+
+    def test_fromordinal_before_1958(self):
+        with pytest.raises(ValueError, match="dates before 1958-01-01"):
+            cftime.datetime.fromordinal(2436204, calendar='tai')
+
+    @pytest.mark.parametrize("calendar", ['standard', 'proleptic_gregorian', 'julian'])
+    def test_change_calendar(self, calendar):
+        dt = DatetimeTAI(2025, 1, 9, 14, 18)
+        other = dt.change_calendar(calendar)
+        result = other.change_calendar('tai')
+        assert result.calendar == 'tai'
+        assert result.to_tuple() == (2025, 1, 9, 14, 18, 0, 0)
+        assert dt == other
+        assert dt < other + timedelta(days=1)
+
 
 def test_dayofyr_daysinmonth_across_gregorian_transition():
     # the standard calendar goes from 1582-10-04 to 1582-10-15, so 1582 has 355 days
@@ -2747,6 +2920,26 @@ def test_fromordinal_noleap_ordinal_of_2000():
     d = DatetimeNoLeap.fromordinal(730000)
     assert (d.year, d.month, d.day) == (2000, 1, 1)
     assert d.calendar == "noleap"
+@pytest.mark.parametrize('calendar', ['standard', 'julian', 'proleptic_gregorian'])
+@pytest.mark.parametrize('date', [
+    (2000, 1, 1, 1, 1),
+    (2000, 1, 1, 23, 59, 59, 999999),
+    (1582, 10, 15, 0, 0, 0, 1),
+    (1264, 11, 6, 5, 32, 14),
+    (-4, 3, 1, 23, 59, 59, 999999),
+])
+def test_change_calendar_keeps_time_of_day(date, calendar):
+    # the time of day used to pass through a fractional Julian day, which is only
+    # accurate to about 40 microseconds where long double is the same as double
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', category=cftime.CFWarning)
+        d = cftime.datetime(*date, calendar='proleptic_gregorian')
+    converted = d.change_calendar(calendar)
+    assert converted.calendar == calendar
+    assert converted.toordinal() == d.toordinal()
+    assert converted.to_tuple()[3:] == d.to_tuple()[3:]
+    assert converted == d
+    assert d == converted
 
 
 if __name__ == '__main__':
