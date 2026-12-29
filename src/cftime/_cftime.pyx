@@ -1602,14 +1602,20 @@ The default format of the string produced by strftime is controlled by self.form
     cdef _add_timedelta(self, other):
         return NotImplemented
 
-    @staticmethod
-    def fromordinal(jday,calendar='standard',has_year_zero=None):
+    @classmethod
+    def fromordinal(cls,jday,calendar=None,has_year_zero=None):
         """Create a datetime instance from a julian day ordinal, calendar
         and (optionally) year zero convention (inverse of toordinal). The
         Julian day number is the number of days since noon UTC January 1, -4713
         in the proleptic julian calendar with no year zero  (November 24, -4713 
         in the proleptic gregorian calendar that includes the year zero). For
-        idealized calendars, the origin is noon UTC of the year zero."""
+        idealized calendars, the origin is noon UTC of the year zero.
+
+        When calendar is not given, the calendar of the class is used, so that
+        DatetimeNoLeap.fromordinal(d.toordinal()) is the inverse of toordinal
+        for a DatetimeNoLeap d. The base class defaults to 'standard'."""
+        if calendar is None:
+            calendar = _calendar_of_date_type(cls)
         calendar = calendar.lower()
         # set calendar-specific defaults for has_year_zero
         if has_year_zero is None:
@@ -2306,3 +2312,21 @@ but allows for dates that don't exist in the proleptic gregorian calendar.
     def __init__(self, *args, **kwargs):
         kwargs['calendar']='tai'
         super().__init__( *args, **kwargs)
+
+
+# calendar name of each datetime subclass, used to default the calendar of
+# datetime.fromordinal when it is called on the subclass itself.
+_CALENDAR_OF_DATE_TYPE = {
+    DatetimeGregorian: 'standard',
+    DatetimeProlepticGregorian: 'proleptic_gregorian',
+    DatetimeJulian: 'julian',
+    DatetimeNoLeap: 'noleap',
+    DatetimeAllLeap: 'all_leap',
+    Datetime360Day: '360_day',
+    DatetimeTAI: 'tai',
+}
+
+
+def _calendar_of_date_type(date_type):
+    """Return the calendar used by a datetime class, 'standard' for the base class."""
+    return _CALENDAR_OF_DATE_TYPE.get(date_type, 'standard')
