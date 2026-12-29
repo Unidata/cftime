@@ -1,6 +1,8 @@
 
 post version 1.6.7 release
 ==========================
+* datetime.strptime no longer mistakes literal text such as 'as of' or an
+  escaped directive such as '%%j' for a calendar-specific directive.
 * A reference time given as an hour without minutes, such as 'hours since 2000-01-01 12'
   or '2000-01-01T12Z', or as a packed clock such as '0530', is no longer read as midnight;
   UDUNITS accepts these forms.

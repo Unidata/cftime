@@ -2021,6 +2021,26 @@ def test_strptime():
         raise AssertionError
 
 
+@pytest.mark.parametrize("calendar", ["360_day", "noleap"])
+@pytest.mark.parametrize("datestring, fmt", [
+    ("as of 2001-03-01", "as of %Y-%m-%d"),
+    ("2001-03-01 %j", "%Y-%m-%d %%j"),
+])
+def test_strptime_literals(calendar, datestring, fmt):
+    result = cftime.datetime.strptime(datestring, fmt, calendar=calendar)
+    assert result == cftime.datetime(2001, 3, 1, calendar=calendar)
+
+
+@pytest.mark.parametrize("datestring, fmt", [
+    ("2001-060", "%Y-%j"),
+    ("2001-%060", "%Y-%%%j"),
+])
+def test_strptime_day_of_year(datestring, fmt):
+    with pytest.raises(KeyError, match="chosen calendar"):
+        cftime.datetime.strptime(datestring, fmt, calendar="360_day")
+    assert cftime.datetime.strptime(datestring, fmt) == cftime.datetime(2001, 3, 1)
+
+
 @pytest.mark.parametrize("calendar, datestring, expected", [
     ("360_day", "2001-03-01 00:15 +0100", (2001, 2, 30, 23, 15)),
     ("360_day", "2001-01-30 23:15 -0130", (2001, 2, 1, 0, 45)),
