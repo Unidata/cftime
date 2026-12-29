@@ -2852,8 +2852,17 @@ class Test_tai:
         expected = cftime.datetime(*date, calendar='proleptic_gregorian')
         assert dt.toordinal() == expected.toordinal()
 
-        result = cftime.datetime.fromordinal(dt.toordinal(fractional=True), calendar='tai')
-        assert result == dt
+        # the integer ordinal is noon of the day, and is exact on all platforms
+        noon = cftime.datetime.fromordinal(dt.toordinal(), calendar='tai')
+        assert noon == DatetimeTAI(*date[:3], 12)
+
+        # The fractional ordinal is a longdouble. One ulp is much less than a microsecond
+        # (so the tolerance is zero) if that is wider than float64, but about 40
+        # microseconds if it is not (e.g. Windows, macOS arm64).
+        ordinal = dt.toordinal(fractional=True)
+        tolerance = timedelta(days=float(np.spacing(ordinal)))
+        result = cftime.datetime.fromordinal(ordinal, calendar='tai')
+        assert abs(result - dt) <= tolerance
         assert result.calendar == 'tai'
         assert result.has_year_zero is False
 
