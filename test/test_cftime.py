@@ -145,7 +145,7 @@ class cftimeTestCase(unittest.TestCase):
         d2 = datetime(1582, 10, 4, 18, tzinfo=est)
         t2 = self.cdftime_mixed.date2num(d2)
         assert_almost_equal(t1, 13865687.0)
-        assert_almost_equal(t2, 13865682.0) # est is 5 hours behind utc
+        assert_almost_equal(t2, 13865687.0) # 18:00 est is 23:00 utc
 
     def test_tz_naive(self):
         """testing cftime"""
@@ -2641,6 +2641,34 @@ def test_date2num_infers_from_unmasked_dates(dates, units):
     result = date2num(dates, units)
     assert_equal(result.mask, dates.mask)
     assert_equal(result.compressed(), date2num(dates.compressed(), units))
+
+
+@pytest.mark.parametrize("calendar", [None] + [c for c in cftime.CALENDARS])
+def test_date2num_timezone(calendar):
+    # the time zone of python datetimes was ignored unless the calendar was
+    # proleptic_gregorian
+    units = "hours since 2020-03-05"
+    ist = timezone(timedelta(hours=5, minutes=30), "IST")
+    est = timezone(timedelta(hours=-5), "EST")
+    date = datetime(2020, 3, 5, 12, tzinfo=ist)
+    dates = [date, datetime(2020, 3, 5, 22, tzinfo=est), datetime(2020, 3, 5, 1)]
+    assert date2num(date, units, calendar) == 6.5
+    assert_equal(date2num(dates, units, calendar), [6.5, 27, 1])
+
+
+def test_date2num_timezone_month_lengths():
+    # converting to UTC across midnight follows the calendar
+    est = timezone(timedelta(hours=-5), "EST")
+    date = datetime(2020, 2, 28, 22, tzinfo=est)
+    expected = {
+        "standard": (2020, 2, 29, 3),
+        "noleap": (2020, 3, 1, 3),
+        "360_day": (2020, 2, 29, 3),
+    }
+    for calendar, utc in expected.items():
+        result = num2date(date2num(date, "hours since 2020-01-01", calendar),
+                          "hours since 2020-01-01", calendar)
+        assert result == cftime.datetime(*utc, calendar=calendar)
 
 
 def test_date2num_numpy_datetime64():

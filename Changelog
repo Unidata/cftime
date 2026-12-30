@@ -20,6 +20,9 @@ post version 1.6.7 release
 * datetime.strptime defaults the year to 1900 when the format has none, as
   datetime.strptime does, instead of raising UnboundLocalError for dates such
   as '02-30' in the 360_day calendar.
+* date2num applies the time zone of python datetimes in every calendar. It was only applied
+  in the proleptic_gregorian calendar, and silently ignored if e.g. calendar='standard' was
+  given (since version 1.2.0), so the result was off by the UTC offset.
 * change_calendar and comparisons between dates in different calendars no longer lose
   microseconds on platforms where long double is the same as double (e.g. Windows and
   macOS on arm64). Equal dates could compare as different there.
