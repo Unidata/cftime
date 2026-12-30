@@ -27,6 +27,9 @@ post version 1.6.7 release
 * datetime.fromordinal uses the calendar of the class it is called on, so
   type(d).fromordinal(d.toordinal()) is the round trip the docstring describes, and 
   DatetimeProlepticGregorian no longer comes back two days out before 1582 (PR #471).
+* date2index with select='before' or 'after' returns the previous or next index for a date
+  that is in the time variable, even if other dates in the sequence are not. The result
+  for a date depended on the other dates.
 
 
 version 1.6.7 release

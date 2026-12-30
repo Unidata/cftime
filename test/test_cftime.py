@@ -1102,10 +1102,10 @@ class TestDate2index(unittest.TestCase):
             1950, 1, 3, calendar=calendar), datetimex(1950, 1, 3, 18, calendar=calendar)]
 
         t = date2index(dates, nutime, select='before')
-        assert_equal(t, [1, 2, 2])
+        assert_equal(t, [1, 1, 2])
 
         t = date2index(dates, nutime, select='after')
-        assert_equal(t, [2, 2, 3])
+        assert_equal(t, [2, 3, 3])
 
         t = date2index(dates, nutime, select='nearest')
         assert_equal(t, [1, 2, 3])
@@ -1118,10 +1118,10 @@ class TestDate2index(unittest.TestCase):
             1950, 1, 3), datetime(1950, 1, 3, 18)]
 
         t = date2index(dates, nutime, select='before')
-        assert_equal(t, [1, 2, 2])
+        assert_equal(t, [1, 1, 2])
 
         t = date2index(dates, nutime, select='after')
-        assert_equal(t, [2, 2, 3])
+        assert_equal(t, [2, 3, 3])
 
         t = date2index(dates, nutime, select='nearest')
         assert_equal(t, [1, 2, 3])
@@ -1188,6 +1188,21 @@ class TestDate2index(unittest.TestCase):
             select="after")==4
         assert date2index(date, timeArray, calendar="gregorian",
             select="nearest")==3
+
+    def test_mixed_exact_matches(self):
+        # the index for a date must not depend on the other dates.
+        units = 'days since 2024-01-01'
+        for values in ([0, 1, 2, 3], [0, 1, 5, 7]):
+            times = CFTimeVariable(values=values, units=units)
+            dates = num2date([values[1], values[1] + 0.5, values[2]], units)
+            for select in ['before', 'after', 'nearest']:
+                expected = [date2index(d, times, select=select) for d in dates]
+                assert_equal(date2index(dates, times, select=select), expected)
+            # no neighbor for the date at the endpoint.
+            self.assertRaises(ValueError, date2index,
+                              num2date([0, 0.5], units), times, select='before')
+            self.assertRaises(ValueError, date2index,
+                              num2date([0.5, values[-1]], units), times, select='after')
 
     def test_issue452(self):
         # an exact match at an endpoint has no neighbor beyond it, so

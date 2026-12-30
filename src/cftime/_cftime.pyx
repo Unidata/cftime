@@ -712,8 +712,9 @@ def date2index(dates, nctime, calendar=None, select='exact', has_year_zero=None)
     **select**: **'exact', 'before', 'after', 'nearest'**
     The index selection method. **exact** will return the indices perfectly
     matching the dates given. **before** and **after** will return the indices
-    corresponding to the dates just before or just after the given dates if
-    an exact match cannot be found. **nearest** will return the indices that
+    corresponding to the dates just before or just after the given dates.
+    If one of the given dates is in **nctime**, the index before or after it is
+    returned. **nearest** will return the indices that
     correspond to the closest dates.
 
     **has_year_zero**: if set to True, astronomical year numbering
@@ -945,8 +946,9 @@ def _date2index(dates, nctime, calendar=None, select='exact', has_year_zero=None
     **select**: 'exact', 'before', 'after', 'nearest'
     The index selection method. `exact` will return the indices perfectly
     matching the dates given. `before` and `after` will return the indices
-    corresponding to the dates just before or just after the given dates if
-    an exact match cannot be found. `nearest` will return the indices that
+    corresponding to the dates just before or just after the given dates.
+    If one of the given dates is in **nctime**, the index before or after it is
+    returned. `nearest` will return the indices that
     correspond to the closest dates.
 
     **has_year_zero**: if set to True, astronomical year numbering
@@ -992,8 +994,9 @@ def time2index(times, nctime, calendar=None, select='exact'):
     **select**: **'exact', 'before', 'after', 'nearest'**
     The index selection method. `exact` will return the indices perfectly
     matching the times given. `before` and `after` will return the indices
-    corresponding to the times just before or just after the given times if
-    an exact match cannot be found. `nearest` will return the indices that
+    corresponding to the times just before or just after the given times.
+    If one of the given times is in **nctime**, the index before or after it is
+    returned. `nearest` will return the indices that
     correspond to the closest times.
     """
     try:
@@ -1098,6 +1101,24 @@ def time2index(times, nctime, calendar=None, select='exact'):
 
         # Correct for indices equal to -1
         index[before] = 0
+
+    if select in ['before', 'after']:
+        # times that are in nctime get the previous or next index, as they do
+        # when all of the times are in nctime (see above).
+        try:
+            exact = np.asarray(nctime[index] == num)
+        except IndexError: # unsorted or duplicate indices (see _check_index)
+            exact = np.asarray(nctime[:][index] == num)
+        if select == 'before':
+            index = index - exact
+            if np.any(index < 0):
+                raise ValueError(
+                    'There is no time in **nctime** before some of the times given.')
+        else:
+            index = index + exact
+            if np.any(index >= N):
+                raise ValueError(
+                    'There is no time in **nctime** after some of the times given.')
 
     # convert numpy scalars or single element arrays to python ints.
     return _toscalar(index)
