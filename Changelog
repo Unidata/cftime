@@ -1,6 +1,8 @@
 
 
 post version 1.6.7 release
+* date2num preserves the shape of empty arrays. A shape of (0, 2) previously
+  became (0,), and (2, 0) could raise IndexError during calendar inference (PR #473).
 * datetime.strptime no longer mistakes literal text such as 'as of' or an
   escaped directive such as '%%j' for a calendar-specific directive.
 * A reference time given as an hour without minutes, such as 'hours since 2000-01-01 12'

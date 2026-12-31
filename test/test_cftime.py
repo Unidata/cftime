@@ -967,6 +967,13 @@ class cftimeTestCase(unittest.TestCase):
         assert(dateout==dateout2)
 
 
+@pytest.mark.parametrize("shape", [(0, 2), (2, 0)])
+def test_date2num_empty_shape(shape):
+    units = "days since 2000-01-01"
+    dates = num2date(np.empty(shape), units)
+    assert date2num(dates, units).shape == shape
+
+
 class TestDate2index(unittest.TestCase):
 
     class TestTime:

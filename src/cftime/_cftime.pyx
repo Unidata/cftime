@@ -197,16 +197,12 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     with approximately 1 microsecond accuracy.
     """
 
-    # input a scale or array-like?
-    isscalar = False
-    try:
-        dates[0]
-    except:
-        if np.asanyarray(dates).size == 0:
-            # if empty list or array input, return empty array (issue #315)
-            return np.array([],dtype=float)
-        else:
-            isscalar = True
+    dates = np.asanyarray(dates)
+    shape = dates.shape
+    if dates.size == 0:
+        # Any axis can be empty, leaving no date to infer a calendar from.
+        return np.empty(shape, dtype=float)
+    isscalar = dates.ndim == 0
 
     # masked array input?
     ismasked = False
@@ -215,18 +211,15 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
         ismasked = True
 
     # Convert numpy.datetime64 to a list to convert them to datetime instances.
-    if hasattr(dates, "dtype"):
-        if np.issubdtype(dates.dtype, np.datetime64):
-            # Normalize to microsecond precision, the finest resolution cftime
-            # supports, before calling tolist(): it returns integers for the
-            # sub-microsecond precisions (ns, ps, fs, as) and date objects for
-            # the date precisions (D, W, M, Y), and neither can be converted to
-            # a datetime instance further down.
-            dates = dates.astype("datetime64[us]").tolist()
+    if np.issubdtype(dates.dtype, np.datetime64):
+        # Normalize to microsecond precision, the finest resolution cftime
+        # supports, before calling tolist(): it returns integers for the
+        # sub-microsecond precisions (ns, ps, fs, as) and date objects for
+        # the date precisions (D, W, M, Y), and neither can be converted to
+        # a datetime instance further down.
+        dates = np.asanyarray(dates.astype("datetime64[us]").tolist())
 
     # are all input dates 'real' python datetime objects?
-    dates = np.asanyarray(dates) # convert to numpy array
-    shape = dates.shape # save shape of input
     all_python_datetimes = True
     first_index = None
     for n, date in enumerate(dates.flat):
