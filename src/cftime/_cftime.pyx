@@ -146,12 +146,12 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
     Return numeric time values given datetime objects. The units
     of the numeric time values are described by the **units** argument
     and the **calendar** keyword. The datetime objects must
-    be in UTC with no time-zone offset.  If there is a
+    be in UTC, or native python datetime instances with a time zone,
+    which are converted to UTC.  If there is a
     time-zone offset in **units**, it will be applied to the
     returned numeric values.
 
-    **dates**: A datetime object or a sequence of datetime objects.
-    The datetime objects should not include a time-zone offset. They
+    **dates**: A datetime object or a sequence of datetime objects. They
     can be either native python datetime instances (which use
     the proleptic gregorian calendar) or cftime.datetime instances.
 
@@ -298,13 +298,18 @@ def date2num(dates, units, calendar=None, has_year_zero=None, longdouble=False):
             times.append(0)
             continue
 
+        # time zone offset of python datetime instances (None if there is none)
+        utc_offset = date.utcoffset() if isinstance(date, datetime_python) else None
         # use python datetime if possible.
         if use_python_datetime:
-            # remove time zone offset
-            if getattr(date, 'tzinfo',None) is not None:
-                date = date.replace(tzinfo=None) - date.utcoffset()
+            if utc_offset is not None:
+                date = date.replace(tzinfo=None)
         else: # convert date to same calendar specific cftime.datetime instance
             date = to_calendar_specific_datetime(date, calendar, False, has_year_zero=has_year_zero)
+        # remove time zone offset. Crossing midnight must follow the month
+        # lengths of the requested calendar.
+        if utc_offset:
+            date = date - utc_offset
 
         td = date - basedate
         if td % unit_timedelta == timedelta(0):
