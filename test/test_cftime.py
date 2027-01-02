@@ -2470,6 +2470,16 @@ def test_num2date_masked_scalar(decode):
     assert decode(np.ma.array(1, mask=True), units) is np.ma.masked
 
 
+@pytest.mark.parametrize("decode", [num2date, cftime.num2pydate])
+@pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
+def test_num2date_nonfinite_scalar(decode, value):
+    units = "days since 2000-01-01"
+    times = np.array([0., value])
+    assert decode(times, units)[1] is np.ma.masked
+    assert decode(times[1], units) is np.ma.masked
+    assert decode(np.array(value), units) is np.ma.masked
+
+
 def test_num2date_masked_array(calendar):
     date_type = _EXPECTED_DATE_TYPES[calendar]
     expected = np.array([date_type(2000, 1, 1, 1, 0, 0, 0),

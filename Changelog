@@ -1,6 +1,8 @@
 
 
 post version 1.6.7 release
+* num2date and num2pydate return a masked value for a scalar NaN or infinity,
+  just as they do for the same value in an array (issue #328).
 * date2num preserves the shape of empty arrays. A shape of (0, 2) previously
   became (0,), and (2, 0) could raise IndexError during calendar inference (PR #473).
 * datetime.strptime no longer mistakes literal text such as 'as of' or an
